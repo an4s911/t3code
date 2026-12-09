@@ -1,4 +1,13 @@
-# Barmaja
+<p align="center">
+  <img src="../branding/barmaja-icon-512.png" alt="" width="112" height="112">
+</p>
+
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../branding/barmaja-wordmark-white.svg">
+    <img src="../branding/barmaja-wordmark-black.svg" alt="Barmaja" height="48">
+  </picture>
+</h1>
 
 **Barmaja is an unofficial, personal fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
 
