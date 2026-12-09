@@ -152,8 +152,8 @@ jobs:
           files=(release/*.AppImage release/*.blockmap release/nightly*.yml)
           gh release create "v$VERSION" "${files[@]}" \
             --target "$GITHUB_SHA" --prerelease \
-            --title "T3 Code (anas) $VERSION" \
-            --notes "Fork build of upstream \`v${VERSION%.anas.*}\` plus the \`anas\` branch at $GITHUB_SHA."
+            --title "Barmaja $VERSION" \
+            --notes "Barmaja is an unofficial fork based on the T3 Code source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. Built from upstream \`v${VERSION%.anas.*}\` plus the \`anas\` branch at $GITHUB_SHA."
           for n in $(gh issue list --label sync-conflict --state open --json number -q '.[].number'); do
             gh issue close "$n" --comment "Resolved. Published v$VERSION."
           done

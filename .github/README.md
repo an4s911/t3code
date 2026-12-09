@@ -1,0 +1,15 @@
+# Barmaja
+
+**Barmaja is an unofficial, personal fork based on the [T3 Code](https://github.com/pingdotgg/t3code) source code. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc.**
+
+"T3 Code" and related names, logos, and icons are trademarks of T3 Tools, Inc. and are used here only to describe where the source code comes from. See [TRADEMARK.md](../TRADEMARK.md).
+
+## What this fork is
+
+- The `anas` branch is upstream's nightly plus a few personal changes.
+- Every 2 hours it rebases onto the newest upstream nightly and publishes a Linux AppImage under [Releases](https://github.com/an4s911/t3code/releases). Releases are versioned `<upstream nightly>.anas.<n>`.
+- `main` mirrors upstream unchanged.
+
+For the official app, use [t3.codes](https://t3.codes) or [github.com/pingdotgg/t3code](https://github.com/pingdotgg/t3code).
+
+The source code is MIT licensed (see [LICENSE](../LICENSE)). The license does not cover T3 Tools' trademarks.
