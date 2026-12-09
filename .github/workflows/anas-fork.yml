@@ -134,6 +134,7 @@ jobs:
       - name: Build
         env:
           VERSION: ${{ steps.version.outputs.version }}
+          T3CODE_DESKTOP_UPDATE_REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           node scripts/update-release-package-versions.ts "$VERSION"
@@ -148,7 +149,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(release/*.AppImage release/*.blockmap release/*.yml)
+          files=(release/*.AppImage release/*.blockmap release/nightly*.yml)
           gh release create "v$VERSION" "${files[@]}" \
             --target "$GITHUB_SHA" --prerelease \
             --title "T3 Code (anas) $VERSION" \
