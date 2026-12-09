@@ -1,0 +1,158 @@
+name: Fork sync and release
+
+# Personal fork automation (an4s911/t3code, branch `anas`).
+# - sync: every 2 hours, rebases `anas` onto the newest upstream nightly tag and
+#   pushes it with SYNC_TOKEN (a PAT, because GITHUB_TOKEN cannot push rebased
+#   workflow files). That push starts `build`. A conflict opens a
+#   `sync-conflict` issue instead.
+# - build: every push to `anas` builds the Linux AppImage and publishes
+#   v<upstream nightly>.anas.<n> as a prerelease, which the app's updater reads.
+
+on:
+  schedule:
+    - cron: "17 */2 * * *"
+  workflow_dispatch:
+  push:
+    branches: [anas]
+
+concurrency:
+  group: fork-${{ github.event_name == 'push' && 'build' || 'sync' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  UPSTREAM: https://github.com/pingdotgg/t3code.git
+
+jobs:
+  sync:
+    if: github.event_name != 'push' && github.repository == 'an4s911/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: anas
+          fetch-depth: 0
+          token: ${{ secrets.SYNC_TOKEN }}
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Rebase onto the newest upstream nightly
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream "$UPSTREAM"
+          git fetch --quiet --no-tags upstream '+refs/tags/v*:refs/tags/v*'
+
+          latest="$(git tag -l 'v*-nightly.*' | grep -v '\.anas\.' | sort -V | tail -1)"
+          current="$(git describe --tags --abbrev=0 --match 'v*-nightly.*' --exclude '*.anas.*' HEAD)"
+          echo "Current base: $current, newest upstream nightly: $latest"
+          if [[ "$latest" == "$current" ]]; then
+            echo "Already up to date."
+            exit 0
+          fi
+
+          if git rebase --onto "$latest" "$current" anas; then
+            git push --force-with-lease=anas origin anas
+            echo "Rebased onto $latest and pushed; the push starts the build."
+            exit 0
+          fi
+          git rebase --abort
+
+          gh label create sync-conflict --color FBCA04 --description "Upstream sync needs a manual rebase" --force
+          body="Rebasing \`anas\` from \`$current\` onto \`$latest\` hit conflicts. Nothing was published.
+
+          Fix locally:
+          \`\`\`sh
+          git fetch upstream --tags && git checkout anas
+          git rebase --onto $latest $current
+          # resolve, then: git push --force-with-lease origin anas
+          \`\`\`
+          The push builds and publishes the release and closes this issue.
+
+          Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          open="$(gh issue list --label sync-conflict --state open --json number -q '.[0].number')"
+          if [[ -n "$open" ]]; then
+            gh issue comment "$open" --body "$body"
+          else
+            gh issue create --title "Upstream sync conflict: $latest" --label sync-conflict --body "$body"
+          fi
+          exit 1
+
+  build:
+    if: github.event_name == 'push' && github.repository == 'an4s911/t3code'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          sparse-checkout: |
+            /*
+            !/.repos/
+          sparse-checkout-cone-mode: false
+
+      - name: Resolve version
+        id: version
+        run: |
+          set -euo pipefail
+          git fetch --quiet --no-tags "$UPSTREAM" '+refs/tags/v*:refs/tags/v*'
+          git fetch --quiet --tags origin
+          base="$(git describe --tags --abbrev=0 --match 'v*-nightly.*' --exclude '*.anas.*' HEAD)"
+          last="$(git tag -l "$base.anas.*" | sed "s/^$base\.anas\.//" | sort -n | tail -1)"
+          version="${base#v}.anas.$(( ${last:-0} + 1 ))"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Building $version"
+
+      - name: Setup dependencies
+        uses: ./.github/actions/setup-ci-deps
+        with:
+          install-args: --filter=t3... --filter=@t3tools/web... --filter=@t3tools/desktop... --filter=@t3tools/scripts...
+
+      - name: Install Linux build libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libsecret-1-dev pkg-config libgtk-3-0t64 libnss3 libasound2t64 libgbm1 imagemagick
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: stable
+          targets: x86_64-unknown-linux-gnu
+
+      - name: Load public T3 Connect config
+        run: grep -E '^T3CODE_(CLERK_PUBLISHABLE_KEY|CLERK_JWT_TEMPLATE|CLERK_CLI_OAUTH_CLIENT_ID|RELAY_URL)=' .env.example >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          node scripts/update-release-package-versions.ts "$VERSION"
+          vp run build:desktop
+          vp run dist:desktop:artifact --platform linux --target AppImage --arch x64 --build-version "$VERSION" --skip-build --verbose
+          ls -la release
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(release/*.AppImage release/*.blockmap release/*.yml)
+          gh release create "v$VERSION" "${files[@]}" \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "T3 Code (anas) $VERSION" \
+            --notes "Fork build of upstream \`v${VERSION%.anas.*}\` plus the \`anas\` branch at $GITHUB_SHA."
+          for n in $(gh issue list --label sync-conflict --state open --json number -q '.[].number'); do
+            gh issue close "$n" --comment "Resolved. Published v$VERSION."
+          done
