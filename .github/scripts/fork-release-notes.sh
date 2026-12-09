@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Release notes for a Barmaja build, in upstream's format (scripts/generate-release-notes.ts):
-# header, highlight bullets, "Plus N more" fixes, then the full list folded in <details>.
+# header, Barmaja highlights, upstream's summary for each nightly it moves past,
+# then both full lists folded in one <details> (the app shows only what is above it).
 # A commit becomes a highlight through a trailer: `Release-note: Short name | One sentence.`
 # A feat commit without one is listed by its subject.
 # Usage: fork-release-notes.sh <version> <commit>
@@ -59,8 +60,35 @@ done <<<"$current"
 
 plural() { if [[ "$1" == 1 ]]; then echo "$1 $2"; else echo "$1 $2s"; fi; }
 
-upstream="[$base](https://github.com/pingdotgg/t3code/releases/tag/$base)"
+upstream_link() { echo "[$1](https://github.com/pingdotgg/t3code/releases/tag/$1)"; }
+upstream="$(upstream_link "$base")"
+
+# Upstream nightlies this release moves past, newest first: (prev_base, base].
+upstream_tags=()
+if [[ -n "$prev" && "$base" != "$prev_base" ]]; then
+  while read -r tag; do
+    [[ -n "$tag" ]] && upstream_tags+=("$tag")
+  done < <(git tag -l 'v*-nightly.*' | grep -v '\.anas\.' | sort -rV |
+    awk -v base="$base" -v prev="$prev_base" '$0 == base { on = 1 } $0 == prev { exit } on')
+elif [[ -z "$prev" ]]; then
+  upstream_tags=("$base")
+fi
+
+# Upstream's summary is everything above its "Full changelog" fold. Its full list is
+# linked, not copied: it @mentions contributors, which would notify them from this fork.
+upstream_summaries=""
+for tag in "${upstream_tags[@]}"; do
+  body="$(gh release view "$tag" -R pingdotgg/t3code --json body -q .body 2>/dev/null || true)"
+  if [[ -n "$body" ]]; then
+    upstream_summaries+="$(awk '/<details>/ { exit } { print }' <<<"$body" | sed -E 's/@([A-Za-z0-9-]+)/\1/g')"$'\n\n'
+  else
+    upstream_summaries+="**$tag** · see $(upstream_link "$tag")"$'\n\n'
+  fi
+done
+
 echo "**v$version** · $(plural "$changes" change) from $(plural "${#authors[@]}" contributor) · based on upstream $upstream"
+echo
+echo "## Barmaja changes"
 echo
 
 remaining=$((fixes + perfs))
@@ -77,26 +105,34 @@ fi
 
 if ((${#highlights[@]} > 0)); then
   printf '%s\n' "${highlights[@]:0:7}"
-  if ((remaining > 0)); then printf '\n### Plus %s more %s.\n' "$remaining" "$kind"; fi
+  if ((remaining > 0)); then printf '\n**Plus %s more %s.**\n' "$remaining" "$kind"; fi
 elif ((remaining > 0)); then
   echo "**$remaining $kind.**"
 else
-  echo "No Barmaja changes in this release. It moves to upstream $upstream."
+  echo "No Barmaja changes in this release."
+fi
+echo
+
+if [[ -n "$upstream_summaries" ]]; then
+  echo "## Upstream changes"
+  echo
+  printf '%s' "$upstream_summaries"
 fi
 
-echo
 echo "<details>"
 echo "<summary>Full changelog</summary>"
+echo
+echo "### Barmaja"
 echo
 if ((${#changelog[@]} > 0)); then
   printf '%s\n' "${changelog[@]}"
 else
   echo "No fork commits since the previous release."
 fi
-if [[ -z "$prev" || "$base" != "$prev_base" ]]; then
-  echo
-  echo "Upstream changes: $upstream"
-fi
+echo
+for tag in "${upstream_tags[@]}"; do
+  echo "Upstream changes: $(upstream_link "$tag")"
+done
 echo
 echo "</details>"
 echo
