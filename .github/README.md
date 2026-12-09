@@ -1,11 +1,11 @@
 <p align="center">
-  <img src="../branding/barmaja-icon-512.png" alt="" width="112" height="112">
+  <img src="/branding/barmaja-icon-512.png" alt="" width="112" height="112">
 </p>
 
 <h1 align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="../branding/barmaja-wordmark-white.svg">
-    <img src="../branding/barmaja-wordmark-black.svg" alt="Barmaja" height="48">
+    <source media="(prefers-color-scheme: dark)" srcset="/branding/barmaja-wordmark-white.svg">
+    <img src="/branding/barmaja-wordmark-black.svg" alt="Barmaja" height="48">
   </picture>
 </h1>
 
