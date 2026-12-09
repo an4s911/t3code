@@ -1,5 +1,7 @@
 # T3 Code
 
+> **This is Barmaja, an unofficial personal fork of T3 Code** ([an4s911/t3code](https://github.com/an4s911/t3code), branch `anas`). Everything below is upstream T3 Code's guidance and still applies. Fork-specific rules for commits, release notes, and branding are in [.github/FORK_AGENTS.md](.github/FORK_AGENTS.md); read them before committing.
+
 T3 Code is a minimal GUI for coding agents. A Node WebSocket server wraps provider CLIs and agents (Codex, Claude Code, Cursor, Grok, OpenCode, Antigravity, Kiro, Pi, Muse Code, fx) and serves web, desktop, and mobile clients.
 
 You can think of T3 Code as an open source "bring-your-own-subscription" alternative to apps like Claude Desktop, Codex App, Cursor Glass and Conductor.
@@ -155,7 +157,3 @@ Read the matching doc before changing code in that area; code review enforces th
 - No continuously repainting animations; they peg the GPU on high-refresh displays.
 - Security matters, but do not over-index on dev-mode or maintainer-only features. Read [SECURITY.md](SECURITY.md) before auditing or triaging reports.
 - If a rule here fights the task in front of you, say so loudly and get a human sign-off before breaking it.
-
-## Fork
-
-This checkout is the Barmaja fork. Read [.github/FORK_AGENTS.md](.github/FORK_AGENTS.md) before committing.
