@@ -2808,7 +2808,7 @@ export function resolvePackageManagerUserAgent(packageManager: string): string {
 
 export function resolveDesktopProductName(version: string): string {
   return resolveDesktopUpdateChannel(version) === "nightly"
-    ? "T3 Code (Nightly)"
+    ? "Barmaja"
     : (desktopPackageJson.productName ?? "T3 Code");
 }
 
@@ -2999,7 +2999,7 @@ export const createBuildConfig = Effect.fn("createBuildConfig")(function* (
     if (buildConfig.publish) {
       buildConfig.appImage = {
         artifactName:
-          updateChannel === "nightly" ? "T3-Code-Nightly-${arch}.${ext}" : "T3-Code-${arch}.${ext}",
+          updateChannel === "nightly" ? "Barmaja-${arch}.${ext}" : "T3-Code-${arch}.${ext}",
       };
     }
     buildConfig.deb = {
