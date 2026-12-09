@@ -1,0 +1,41 @@
+# Barmaja vs. upstream T3 Code
+
+Everything Barmaja changes relative to the upstream [T3 Code](https://github.com/pingdotgg/t3code) nightly it is built from. Anything not listed here behaves exactly like upstream.
+
+To see the exact code difference, compare the `anas` branch with the upstream nightly tag it sits on: `git log <upstream nightly tag>..anas`.
+
+## Features
+
+### Cite selection with a keyboard shortcut
+
+A new keybinding command, **Chat: Cite Selection** (`chat.citeSelection`). Select text in an assistant reply and press the shortcut to quote it into the composer, the same as clicking **Cite** in the selection toolbar. It has no default shortcut; set one in **Settings → Keybindings** or in `keybindings.json`. With no reply text selected, the key passes through to other shortcuts.
+
+### Upstream sync warning on the update button
+
+A yellow dot appears on the sidebar update button while the fork's automatic upstream sync is blocked by a conflict (an open `sync-conflict` issue in this repo). Click the dot to open the issue. The app checks every 30 minutes.
+
+## Branding
+
+- The app is named **Barmaja**: window title, About dialog, app name, and the Linux link-handler entry.
+- App and web icons use the Barmaja monogram. The in-app "T3" mark is replaced by the monogram, and the sidebar and standalone-page "T3 Code" logo by the Barmaja wordmark.
+- The Linux AppImage is `Barmaja-x86_64.AppImage`.
+- Internal identifiers are unchanged (app ID `com.t3tools.T3Code`, data folders, `~/.t3`), so data, settings, and connections carry over from T3 Code.
+- Brand files live in [`branding/`](../branding/).
+
+## Releases and updates
+
+- Versions are the upstream nightly plus a suffix: `<upstream nightly>.anas.<n>`, for example `0.1.16-nightly.20261209.5954.anas.3`. These still count as nightly builds.
+- The in-app updater reads this repo's [Releases](https://github.com/an4s911/t3code/releases) instead of upstream's.
+- T3 Connect uses upstream's public production settings, so sign-in and remote access work as upstream.
+- Only a Linux x64 AppImage is built. There are no macOS, Windows, mobile, CLI (npm), or hosted web builds.
+
+## Automation
+
+- [`.github/workflows/anas-fork.yml`](workflows/anas-fork.yml) runs every 2 hours. When upstream publishes a new nightly, it rebases `anas` onto it and pushes. A rebase conflict opens a `sync-conflict` issue instead.
+- Every push to `anas` builds the AppImage and publishes the next `.anas.<n>` release, which closes any open conflict issue.
+- Upstream's own workflows are disabled in this repo.
+
+## Not changed
+
+- Translations: new Barmaja labels show in English in every language.
+- Everything else, including servers, providers, threads, and settings, is upstream as-is.

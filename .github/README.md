@@ -21,6 +21,8 @@
 - Every 2 hours it rebases onto the newest upstream nightly and publishes a Linux AppImage under [Releases](https://github.com/an4s911/t3code/releases). Releases are versioned `<upstream nightly>.anas.<n>`.
 - `main` mirrors upstream unchanged.
 
+See [what's different from upstream](FORK_CHANGES.md) for every feature and branding change.
+
 For the official app, use [t3.codes](https://t3.codes) or [github.com/pingdotgg/t3code](https://github.com/pingdotgg/t3code).
 
 The source code is MIT licensed (see [LICENSE](../LICENSE)). The license does not cover T3 Tools' trademarks.
