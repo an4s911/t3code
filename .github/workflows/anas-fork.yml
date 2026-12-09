@@ -1,10 +1,10 @@
 name: Fork sync and release
 
 # Personal fork automation (an4s911/t3code, branch `anas`).
-# - sync: every 2 hours, rebases `anas` onto the newest upstream nightly tag and
-#   pushes it with SYNC_TOKEN (a PAT, because GITHUB_TOKEN cannot push rebased
-#   workflow files). That push starts `build`. A conflict opens a
-#   `sync-conflict` issue instead.
+# - sync: every 2 hours, merges the newest upstream nightly tag into `anas` and
+#   pushes it with SYNC_TOKEN (a PAT, because GITHUB_TOKEN cannot push upstream's
+#   workflow files). Merging keeps fork commits and their signatures untouched.
+#   That push starts `build`. A conflict opens a `sync-conflict` issue instead.
 # - build: every push to `anas` builds the Linux AppImage and publishes
 #   v<upstream nightly>.anas.<n> as a prerelease, which the app's updater reads.
 
@@ -42,7 +42,7 @@ jobs:
             !/.repos/
           sparse-checkout-cone-mode: false
 
-      - name: Rebase onto the newest upstream nightly
+      - name: Merge the newest upstream nightly
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -53,28 +53,28 @@ jobs:
           git fetch --quiet --no-tags upstream '+refs/tags/v*:refs/tags/v*'
 
           latest="$(git tag -l 'v*-nightly.*' | grep -v '\.anas\.' | sort -V | tail -1)"
-          current="$(git describe --tags --abbrev=0 --match 'v*-nightly.*' --exclude '*.anas.*' HEAD)"
+          current="$(.github/scripts/fork-base.sh HEAD)"
           echo "Current base: $current, newest upstream nightly: $latest"
           if [[ "$latest" == "$current" ]]; then
             echo "Already up to date."
             exit 0
           fi
 
-          if git rebase --onto "$latest" "$current" anas; then
-            git push --force-with-lease=anas origin anas
-            echo "Rebased onto $latest and pushed; the push starts the build."
+          if git merge --no-ff --no-edit -m "chore(fork): merge upstream $latest" "$latest"; then
+            git push origin anas
+            echo "Merged $latest and pushed; the push starts the build."
             exit 0
           fi
-          git rebase --abort
+          git merge --abort
 
-          gh label create sync-conflict --color FBCA04 --description "Upstream sync needs a manual rebase" --force
-          body="Rebasing \`anas\` from \`$current\` onto \`$latest\` hit conflicts. Nothing was published.
+          gh label create sync-conflict --color FBCA04 --description "Upstream sync needs a manual merge" --force
+          body="Merging \`$latest\` into \`anas\` (based on \`$current\`) hit conflicts. Nothing was published.
 
           Fix locally:
           \`\`\`sh
-          git fetch upstream --tags && git checkout anas
-          git rebase --onto $latest $current
-          # resolve, then: git push --force-with-lease origin anas
+          git fetch upstream --tags && git checkout anas && git pull
+          git merge $latest
+          # resolve, git commit, then: git push
           \`\`\`
           The push builds and publishes the release and closes this issue.
 
@@ -106,7 +106,7 @@ jobs:
           set -euo pipefail
           git fetch --quiet --no-tags "$UPSTREAM" '+refs/tags/v*:refs/tags/v*'
           git fetch --quiet --tags origin
-          base="$(git describe --tags --abbrev=0 --match 'v*-nightly.*' --exclude '*.anas.*' HEAD)"
+          base="$(.github/scripts/fork-base.sh HEAD)"
           last="$(git tag -l "$base.anas.*" | sed "s/^$base\.anas\.//" | sort -n | tail -1)"
           version="${base#v}.anas.$(( ${last:-0} + 1 ))"
           echo "version=$version" >> "$GITHUB_OUTPUT"

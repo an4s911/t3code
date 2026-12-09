@@ -18,7 +18,7 @@
 ## What this fork is
 
 - The `anas` branch is upstream's nightly plus a few personal changes.
-- Every 2 hours it rebases onto the newest upstream nightly and publishes a Linux AppImage under [Releases](https://github.com/an4s911/t3code/releases). Releases are versioned `<upstream nightly>.anas.<n>`.
+- Every 2 hours it merges in the newest upstream nightly and publishes a Linux AppImage under [Releases](https://github.com/an4s911/t3code/releases). Releases are versioned `<upstream nightly>.anas.<n>`.
 - `main` mirrors upstream unchanged.
 
 See [what's different from upstream](FORK_CHANGES.md) for every feature and branding change.

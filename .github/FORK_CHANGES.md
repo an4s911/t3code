@@ -31,7 +31,7 @@ A yellow dot appears on the sidebar update button while the fork's automatic ups
 
 ## Automation
 
-- [`.github/workflows/anas-fork.yml`](workflows/anas-fork.yml) runs every 2 hours. When upstream publishes a new nightly, it rebases `anas` onto it and pushes. A rebase conflict opens a `sync-conflict` issue instead.
+- [`.github/workflows/anas-fork.yml`](workflows/anas-fork.yml) runs every 2 hours. When upstream publishes a new nightly, it merges it into `anas` and pushes. A merge conflict opens a `sync-conflict` issue instead.
 - Every push to `anas` builds the AppImage and publishes the next `.anas.<n>` release, which closes any open conflict issue.
 - Upstream's own workflows are disabled in this repo.
 

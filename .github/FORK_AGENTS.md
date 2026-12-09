@@ -18,7 +18,7 @@ This checkout is **Barmaja**, an unofficial personal fork of T3 Code. Branch `an
 ## Every user-facing change
 
 - Add it to [`FORK_CHANGES.md`](FORK_CHANGES.md).
-- Keep fork-only files in `.github/` or `branding/` where possible, and keep edits to upstream files small. Every edited upstream line is a future rebase conflict.
+- Keep fork-only files in `.github/` or `branding/` where possible, and keep edits to upstream files small. Every edited upstream line is a future merge conflict.
 - Do not regenerate i18n catalogs (`i18n:generate` reorders hundreds of lines per locale). New strings fall back to English.
 - Never use T3 Code's name, logos, or icons for the fork's own branding. See `TRADEMARK.md`.
 
