@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Release notes for a Barmaja build, in upstream's format (scripts/generate-release-notes.ts):
-# header, Barmaja highlights, upstream's summary for each nightly it moves past,
-# then both full lists folded in one <details> (the app shows only what is above it).
+# header, Barmaja highlights, upstream's highlights for each nightly it moves past,
+# then the full lists folded in one <details> (the app shows only what is above it).
 # A commit becomes a highlight through a trailer: `Release-note: Short name | One sentence.`
 # A feat commit without one is listed by its subject.
 # Usage: fork-release-notes.sh <version> <commit>
@@ -74,21 +74,32 @@ elif [[ -z "$prev" ]]; then
   upstream_tags=("$base")
 fi
 
-# Upstream's summary is everything above its "Full changelog" fold. Its full list is
-# linked, not copied: it @mentions contributors, which would notify them from this fork.
-upstream_summaries=""
+
+# The app's update popover (apps/desktop/src/updates/releaseNotes.ts) reads the part above
+# <details>: the first "v… · …" line is its link label, "- " lines are bullets, one
+# "### Plus N more" line is the footer, and headings are skipped. Any other line is an
+# intro paragraph that replaces the bullets, so everything here is a bullet or a heading.
+upstream_changes=0
+upstream_sections=""
+first=1
 for tag in "${upstream_tags[@]}"; do
   body="$(gh release view "$tag" -R pingdotgg/t3code --json body -q .body 2>/dev/null || true)"
-  if [[ -n "$body" ]]; then
-    upstream_summaries+="$(awk '/<details>/ { exit } { print }' <<<"$body" | sed -E 's/@([A-Za-z0-9-]+)/\1/g')"$'\n\n'
-  else
-    upstream_summaries+="**$tag** · see $(upstream_link "$tag")"$'\n\n'
-  fi
+  summary="$(awk '/<details>/ { exit } { print }' <<<"$body" | sed -E 's/@([A-Za-z0-9-]+)/\1/g')"
+  stats="$(sed -nE '1s/^\*\*v[^*]+\*\* · //p' <<<"$summary")"
+  upstream_changes=$((upstream_changes + $(grep -oE '^[0-9]+' <<<"$stats" || echo 0)))
+  upstream_sections+="## Upstream $(upstream_link "$tag")${stats:+ · $stats}"$'\n\n'
+  # Upstream's "Plus N more" stays the footer for the newest nightly only; older ones become headings.
+  upstream_sections+="$(sed '1d' <<<"$summary" | awk -v first="$first" '
+    /^[[:space:]]*$/ || /^- / { print; next }
+    /^### Plus / { print (first ? $0 : "#" $0); next }
+    /^#/ { print; next }
+    { print "- " $0 }')"$'\n\n'
+  first=0
 done
 
-echo "**v$version** · $(plural "$changes" change) from $(plural "${#authors[@]}" contributor) · based on upstream $upstream"
-echo
-echo "## Barmaja changes"
+header="**v$version** · $(plural "$changes" "Barmaja change")"
+((upstream_changes > 0)) && header+=" · $(plural "$upstream_changes" "upstream change")"
+echo "$header"
 echo
 
 remaining=$((fixes + perfs))
@@ -103,20 +114,21 @@ if ((remaining > 0)); then
   fi
 fi
 
-if ((${#highlights[@]} > 0)); then
-  printf '%s\n' "${highlights[@]:0:7}"
-  if ((remaining > 0)); then printf '\n**Plus %s more %s.**\n' "$remaining" "$kind"; fi
-elif ((remaining > 0)); then
-  echo "**$remaining $kind.**"
+if ((${#highlights[@]} > 0 || remaining > 0)); then
+  echo "## Barmaja"
+  echo
+  if ((${#highlights[@]} > 0)); then printf '%s\n' "${highlights[@]:0:7}"; fi
+  if ((remaining > 0)); then
+    if ((${#highlights[@]} > 0)); then echo "- Plus $remaining more $kind."; else echo "- $remaining $kind."; fi
+  fi
 else
-  echo "No Barmaja changes in this release."
+  echo "## No Barmaja changes in this release"
 fi
 echo
-
-if [[ -n "$upstream_summaries" ]]; then
-  echo "## Upstream changes"
-  echo
-  printf '%s' "$upstream_summaries"
+if [[ -n "$upstream_sections" ]]; then
+  printf '%s' "$upstream_sections"
+else
+  printf '## Based on upstream %s\n\n' "$upstream"
 fi
 
 echo "<details>"
