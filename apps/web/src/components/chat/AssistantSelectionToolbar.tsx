@@ -23,6 +23,18 @@ import { Button } from "../ui/button";
 import { usePortalContainer } from "../ui/portal-container";
 import { BackgroundThreadContext } from "./backgroundThread";
 
+const CITE_SELECTION_EVENT = "assistant-citation:cite";
+
+/** Cites the timeline selection like the toolbar's Cite button; false when nothing was cited. */
+export function citeTimelineSelection(view: Window): boolean {
+  const viewport = view
+    .getSelection()
+    ?.anchorNode?.parentElement?.closest("[data-assistant-citation-viewport]");
+  return viewport
+    ? !viewport.dispatchEvent(new Event(CITE_SELECTION_EVENT, { cancelable: true }))
+    : false;
+}
+
 export function AssistantSelectionToolbar({
   viewport,
   threadRef,
@@ -195,18 +207,35 @@ export function AssistantSelectionToolbar({
     };
   }, [backgroundThread, threadRef, view, viewport]);
 
-  if (!selection) return null;
-  const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
   const dismiss = () => {
     actionsRef.current?.cancel();
     setSelection(null);
   };
-  const cite = () => {
-    if (tooLong || !onCite?.(selection.citation, selection.sourceAnchor)) return false;
+  const citeSelection = (current: NonNullable<typeof selection>) => {
+    if (
+      current.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH ||
+      !onCite?.(current.citation, current.sourceAnchor)
+    ) {
+      return false;
+    }
     view.getSelection()?.removeAllRanges();
     dismiss();
     return true;
   };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- answers the cite keybinding, which citeTimelineSelection dispatches on this viewport
+  useEffect(() => {
+    if (!viewport || !selection) return;
+    const handleCiteRequest = (event: Event) => {
+      if (citeSelection(selection)) event.preventDefault();
+    };
+    viewport.addEventListener(CITE_SELECTION_EVENT, handleCiteRequest);
+    return () => viewport.removeEventListener(CITE_SELECTION_EVENT, handleCiteRequest);
+  });
+
+  if (!selection) return null;
+  const tooLong = selection.citation.text.length > ASSISTANT_CITATION_MAX_TEXT_LENGTH;
+  const cite = () => citeSelection(selection);
   const askInSideChat = () => {
     if (tooLong || !onAskInSideChat?.(selection.citation)) return;
     view.getSelection()?.removeAllRanges();

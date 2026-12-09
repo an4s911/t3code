@@ -50,7 +50,7 @@ export function ForkSyncConflictDot() {
   return (
     <button
       type="button"
-      aria-label={gt("Upstream sync conflict. Open the issue.")}
+      aria-label={gt`Upstream sync conflict. Open the issue.`}
       className="absolute top-0 right-0 z-10 size-2.5 cursor-pointer rounded-full bg-warning ring-2 ring-sidebar"
       onClick={() => void window.desktopBridge?.openExternal(issueUrl)}
     />
