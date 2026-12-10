@@ -1,7 +1,7 @@
 name: Fork sync and release
 
 # Personal fork automation (an4s911/t3code, branch `anas`).
-# - sync: every 2 hours, merges the newest upstream nightly tag into `anas` and
+# - sync: every hour, merges the newest upstream nightly tag into `anas` and
 #   pushes it with SYNC_TOKEN (a PAT, because GITHUB_TOKEN cannot push upstream's
 #   workflow files). Merging keeps fork commits and their signatures untouched.
 #   That push starts `build`. A conflict opens a `sync-conflict` issue instead.
@@ -10,7 +10,7 @@ name: Fork sync and release
 
 on:
   schedule:
-    - cron: "17 */2 * * *"
+    - cron: "0 */1 * * *"
   workflow_dispatch:
   push:
     branches: [anas]
