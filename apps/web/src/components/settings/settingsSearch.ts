@@ -499,6 +499,13 @@ const SETTINGS_SEARCH_ITEMS = [
     desktopOnly: true,
   },
   {
+    id: "middle-click-autoscroll",
+    title: msg("Middle-click autoscroll"),
+    to: "/settings/appearance",
+    searchTerms: [msg("mouse wheel button scroll threads timeline browser pages pan")],
+    desktopOnly: true,
+  },
+  {
     id: "font-smoothing",
     title: msg("Font smoothing"),
     to: "/settings/appearance",

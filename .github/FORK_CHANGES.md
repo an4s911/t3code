@@ -12,9 +12,13 @@ A new keybinding command, **Chat: Cite Selection** (`chat.citeSelection`). Selec
 
 ### Pinch to zoom
 
-A **Pinch to zoom** setting (Settings → Appearance → Interface, desktop app only, off by default). When on, pinching on a touchpad or touchscreen zooms the app in place, like pinch zoom in a browser: the page is magnified around your fingers without reflowing, up to 5x. It works in the main window, thread pop-outs, and Browser panel pages, and is separate from **Ctrl+=** app zoom. Upstream keeps pinch zoom off (Electron's default).
+A **Pinch to zoom** setting (Settings → Appearance → Interface → Advanced, desktop app only, off by default). When on, pinching on a touchpad or touchscreen zooms the app in place, like pinch zoom in a browser: the page is magnified around your fingers without reflowing, up to 5x. It works in the main window, thread pop-outs, and Browser panel pages, and is separate from **Ctrl+=** app zoom. Upstream keeps pinch zoom off (Electron's default).
 
 While the setting is on, the background grain uses a pre-rendered image of the same noise (`apps/web/src/assets/surface-grain-*.webp`) instead of upstream's SVG noise filter, which Chromium had to redraw each time the zoom crossed a level, freezing the pinch for about 300 ms. It looks the same. With the setting off, upstream's grain is untouched.
+
+### Middle-click autoscroll
+
+A **Middle-click autoscroll** setting (Settings → Appearance → Interface → Advanced, desktop app only, off by default). When on, middle-click empty space in a thread or a Browser panel page, then move the mouse to scroll, like Chrome on Windows. It turns on Chromium's `MiddleClickAutoscroll` Blink feature, which Chromium reads only at launch, so the change takes effect after a restart.
 
 ### Upstream sync warning on the update button
 

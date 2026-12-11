@@ -202,3 +202,21 @@ export function restoreEarlyLinuxDeviceScaleFactor(
     // First launch, missing state, or unreadable state: keep Chromium's default.
   }
 }
+
+/** Barmaja: Chromium reads Blink features once at launch, so this reads the saved client setting directly. */
+export function readEarlyMiddleClickAutoscrollEnabled(input: EarlyDesktopSettingsInput): boolean {
+  const path = input.joinPath(resolveEarlyDesktopSettingsPath(input), "..", "client-settings.json");
+  try {
+    const document: unknown = JSON.parse(input.readFileString(path));
+    if (typeof document !== "object" || document === null) return false;
+    const settings: unknown = "settings" in document ? document.settings : document;
+    return (
+      typeof settings === "object" &&
+      settings !== null &&
+      "middleClickAutoscrollEnabled" in settings &&
+      settings.middleClickAutoscrollEnabled === true
+    );
+  } catch {
+    return false;
+  }
+}

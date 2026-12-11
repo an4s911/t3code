@@ -71,6 +71,25 @@ export const make = Effect.gen(function* () {
   const homeDirectory = yield* HostProcess.HomeDirectory;
   const linuxDesktopEntryConfig = yield* LinuxDesktopEntryConfig;
   return yield* Effect.sync((): DesktopPreReadyElectronOptions["Service"] => {
+    // Barmaja: Chrome on Windows' middle-click autoscroll, in every renderer including
+    // Browser panel guests. Blink ships it off on macOS and Linux.
+    if (
+      DesktopEarlyElectronStartup.readEarlyMiddleClickAutoscrollEnabled({
+        env: process.env,
+        homeDirectory,
+        joinPath: NodePath.posix.join,
+        readFileString: (path) => NodeFS.readFileSync(path, "utf8"),
+      })
+    ) {
+      const blinkFeatures = readCommandLineSwitchValue(
+        Electron.app.commandLine,
+        "enable-blink-features",
+      );
+      Electron.app.commandLine.appendSwitch(
+        "enable-blink-features",
+        blinkFeatures === null ? "MiddleClickAutoscroll" : `${blinkFeatures},MiddleClickAutoscroll`,
+      );
+    }
     const linuxPasswordStoreCommandLine =
       platform === "linux"
         ? readCommandLineSwitchValue(Electron.app.commandLine, "password-store")
