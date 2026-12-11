@@ -492,6 +492,13 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("typography advanced prompt code terminal font family size individually")],
   },
   {
+    id: "pinch-zoom",
+    title: msg("Pinch to zoom"),
+    to: "/settings/appearance",
+    searchTerms: [msg("touchpad trackpad gesture magnify zoom in place grain")],
+    desktopOnly: true,
+  },
+  {
     id: "font-smoothing",
     title: msg("Font smoothing"),
     to: "/settings/appearance",

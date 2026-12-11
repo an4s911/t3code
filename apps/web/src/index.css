@@ -1921,6 +1921,16 @@ html[data-theme-id="t3-chat"] {
   --surface-grain-size: 128px 128px;
 }
 
+/* Barmaja: Chromium re-rasterizes the feTurbulence SVG each time pinch zoom crosses a raster
+   scale, freezing the pinch for ~300ms. With pinch zoom on, use bitmaps of the same noise. */
+html[data-pinch-zoom-enabled] {
+  --surface-grain: url("./assets/surface-grain-256.webp");
+}
+
+html[data-pinch-zoom-enabled][data-theme-id="t3-chat"] {
+  --surface-grain: url("./assets/surface-grain-128.webp");
+}
+
 body {
   background-image: var(--surface-grain);
   background-repeat: repeat;

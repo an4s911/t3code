@@ -13,6 +13,7 @@ import type * as Electron from "electron";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 
 import * as DesktopEnvironment from "./DesktopEnvironment.ts";
+import * as DesktopPinchZoom from "./DesktopPinchZoom.ts";
 import { stopChildProcessesBeforeExit, stopZygotesBeforeExit } from "./DesktopExitChildren.ts";
 import { makeComponentLogger } from "./DesktopObservability.ts";
 import * as DesktopShutdown from "./DesktopShutdown.ts";
@@ -284,12 +285,10 @@ export const make = DesktopLifecycle.of({
     yield* electronApp.on("before-quit", (event: Electron.Event) => {
       handleBeforeQuit(event, runEffect, quit);
     });
-    // Electron disables pinch zoom by default. Browsers zoom the visual viewport in place
-    // (no reflow, unlike Ctrl+=); 5x is Chrome's pinch maximum.
     yield* electronApp.on(
       "web-contents-created",
       (_event: Electron.Event, contents: Electron.WebContents) => {
-        void contents.setVisualZoomLevelLimits(1, 5);
+        DesktopPinchZoom.applyTo(contents);
       },
     );
     yield* electronApp.on("activate", () => {

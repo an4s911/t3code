@@ -12,7 +12,9 @@ A new keybinding command, **Chat: Cite Selection** (`chat.citeSelection`). Selec
 
 ### Pinch to zoom
 
-Pinching on a touchpad or touchscreen zooms the desktop app in place, like pinch zoom in a browser: the page is magnified around your fingers without reflowing, up to 5x. Pinch out to return. It works in the main window, thread pop-outs, and Browser panel pages, and is separate from **Ctrl+=** app zoom. Upstream turns pinch zoom off (Electron's default).
+A **Pinch to zoom** setting (Settings → Appearance → Interface, desktop app only, off by default). When on, pinching on a touchpad or touchscreen zooms the app in place, like pinch zoom in a browser: the page is magnified around your fingers without reflowing, up to 5x. It works in the main window, thread pop-outs, and Browser panel pages, and is separate from **Ctrl+=** app zoom. Upstream keeps pinch zoom off (Electron's default).
+
+While the setting is on, the background grain uses a pre-rendered image of the same noise (`apps/web/src/assets/surface-grain-*.webp`) instead of upstream's SVG noise filter, which Chromium had to redraw each time the zoom crossed a level, freezing the pinch for about 300 ms. It looks the same. With the setting off, upstream's grain is untouched.
 
 ### Upstream sync warning on the update button
 

@@ -4,6 +4,7 @@ import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
 import { applyLanguage } from "../../i18n/messages.ts";
+import * as DesktopPinchZoom from "../../app/DesktopPinchZoom.ts";
 import * as DesktopClientSettings from "../../settings/DesktopClientSettings.ts";
 import * as DesktopSnapShot from "../../snapShot/DesktopSnapShot.ts";
 import * as IpcChannels from "../channels.ts";
@@ -15,7 +16,10 @@ export const getClientSettings = DesktopIpc.makeIpcMethod({
   result: Schema.NullOr(ClientSettingsSchema),
   handler: Effect.fn("desktop.ipc.clientSettings.get")(function* () {
     const clientSettings = yield* DesktopClientSettings.DesktopClientSettings;
-    return Option.getOrNull(yield* clientSettings.get);
+    const settings = Option.getOrNull(yield* clientSettings.get);
+    // Every window hydrates through here, so this applies the saved choice at startup.
+    DesktopPinchZoom.setEnabled(settings?.pinchZoomEnabled ?? false);
+    return settings;
   }),
 });
 
@@ -29,5 +33,6 @@ export const setClientSettings = DesktopIpc.makeIpcMethod({
     yield* clientSettings.set(settings);
     yield* snapShot.configure(settings);
     yield* applyLanguage(settings.language);
+    DesktopPinchZoom.setEnabled(settings.pinchZoomEnabled);
   }),
 });

@@ -100,6 +100,9 @@ function startClientAppearance(): void {
     if (previous?.appearanceContrast !== settings.appearanceContrast) {
       applyAppearanceContrast(root, settings.appearanceContrast);
     }
+    if (previous?.pinchZoomEnabled !== settings.pinchZoomEnabled) {
+      root.toggleAttribute("data-pinch-zoom-enabled", settings.pinchZoomEnabled);
+    }
     if (previous?.glassOpacity !== settings.glassOpacity) {
       root.style.setProperty("--glass-opacity", `${settings.glassOpacity}%`);
       if (settings.glassOpacity === 100) {

@@ -20,6 +20,7 @@ import {
   type SidebarStageBackdropVariant,
   useEnvironmentStageLabel,
 } from "../SidebarStageBackdrop";
+import { isElectron } from "../../env";
 import { useCustomThemes } from "../../hooks/useCustomThemes";
 import { useEnvironmentIdentificationMode } from "../../hooks/useSettings";
 import { useTheme } from "../../hooks/useTheme";
@@ -402,6 +403,36 @@ export function AppearanceSettingsPanel() {
             />
           }
         />
+        {isElectron ? (
+          <SettingsRow
+            {...searchableSetting("pinch-zoom")}
+            status={
+              <span className="block text-xs text-warning">
+                {gt`Only tested on one machine. Pinching may still stutter on other GPUs, and the grain may look slightly softer on very sharp screens.`}
+              </span>
+            }
+            description={gt`Pinch on a touchpad to zoom in place, like in a browser. While on, the background grain uses a pre-rendered image so zooming stays smooth.`}
+            resetAction={
+              settings.pinchZoomEnabled !== DEFAULT_UNIFIED_SETTINGS.pinchZoomEnabled ? (
+                <SettingResetButton
+                  ariaLabel={gt`Reset pinch to zoom to default`}
+                  onClick={() =>
+                    updateSettings({ pinchZoomEnabled: DEFAULT_UNIFIED_SETTINGS.pinchZoomEnabled })
+                  }
+                />
+              ) : null
+            }
+            control={
+              <Switch
+                checked={settings.pinchZoomEnabled}
+                onCheckedChange={(checked) =>
+                  updateSettings({ pinchZoomEnabled: Boolean(checked) })
+                }
+                aria-label={gt`Pinch to zoom`}
+              />
+            }
+          />
+        ) : null}
         <AdvancedSettings
           targetIds={[
             searchableSetting("panel-animations").id,
