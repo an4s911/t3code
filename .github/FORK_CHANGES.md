@@ -10,6 +10,10 @@ To see the exact code difference, compare the `anas` branch with the upstream ni
 
 A new keybinding command, **Chat: Cite Selection** (`chat.citeSelection`). Select text in an assistant reply and press the shortcut to quote it into the composer, the same as clicking **Cite** in the selection toolbar. It has no default shortcut; set one in **Settings → Keybindings** or in `keybindings.json`. With no reply text selected, the key passes through to other shortcuts.
 
+### Pinch to zoom
+
+Pinching on a touchpad or touchscreen zooms the desktop app in place, like pinch zoom in a browser: the page is magnified around your fingers without reflowing, up to 5x. Pinch out to return. It works in the main window, thread pop-outs, and Browser panel pages, and is separate from **Ctrl+=** app zoom. Upstream turns pinch zoom off (Electron's default).
+
 ### Upstream sync warning on the update button
 
 A yellow dot appears on the sidebar update button while the fork's automatic upstream sync is blocked by a conflict (an open `sync-conflict` issue in this repo). Click the dot to open the issue. The app checks every 30 minutes.
