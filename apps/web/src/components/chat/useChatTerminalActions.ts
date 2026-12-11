@@ -56,6 +56,7 @@ import { previewEnvironment } from "../../state/preview";
 import { readEnvironmentScope } from "../../state/session";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
+import { useTerminalDrawerMaximized } from "../../terminalDrawerMaximized";
 const SCRIPT_TERMINAL_COLS = 120;
 const SCRIPT_TERMINAL_ROWS = 30;
 
@@ -424,6 +425,11 @@ export function useChatTerminalActions(input: ChatTerminalActionsInput) {
       )
         return false;
       toggleTerminalVisibility();
+    },
+    "terminal.toggleMaximized": () => {
+      if (!terminalUiState.terminalOpen) return false;
+      const { maximized, setMaximized } = useTerminalDrawerMaximized.getState();
+      setMaximized(!maximized);
     },
     "terminal.previous": ({ terminalFocusOwner }) => {
       if (!activeThreadRef || !terminalFocusOwner) return false;

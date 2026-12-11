@@ -20,6 +20,10 @@ While the setting is on, the background grain uses a pre-rendered image of the s
 
 A **Middle-click autoscroll** setting (Settings → Appearance → Interface → Advanced, desktop app only, off by default). When on, middle-click empty space in a thread or a Browser panel page, then move the mouse to scroll, like Chrome on Windows. It turns on Chromium's `MiddleClickAutoscroll` Blink feature, which Chromium reads only at launch, so the change takes effect after a restart.
 
+### Full-height terminal drawer
+
+A **Terminal: Toggle Maximized** keybinding command (Settings → Keybindings, unbound by default). While the bottom terminal drawer is open, it expands the drawer to fill the chat column, and pressing it again restores the previous height. Dragging the drawer's edge also leaves full height.
+
 ### Upstream sync warning on the update button
 
 A yellow dot appears on the sidebar update button while the fork's automatic upstream sync is blocked by a conflict (an open `sync-conflict` issue in this repo). Click the dot to open the issue. The app checks every 30 minutes.

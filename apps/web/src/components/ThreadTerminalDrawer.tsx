@@ -101,6 +101,7 @@ import { useAtomCommand } from "../state/use-atom-command";
 import { preventTerminalCloseShortcut } from "../lib/terminalCloseShortcut";
 import { observeResize } from "../lib/observeResize";
 import { threadShortcutContext } from "./Sidebar.logic";
+import { useTerminalDrawerMaximized } from "../terminalDrawerMaximized";
 import {
   consumePendingTerminalFocus,
   focusTerminal,
@@ -123,11 +124,10 @@ interface DrawerLayout {
   composerHeight?: number;
 }
 
-function resolveTerminalDrawerMaxHeight(input: DrawerLayout): number {
-  const windowCap = Math.max(
-    MIN_DRAWER_HEIGHT,
-    Math.floor(input.viewportHeight * MAX_DRAWER_HEIGHT_RATIO),
-  );
+function resolveTerminalDrawerMaxHeight(input: DrawerLayout, maximized = false): number {
+  const windowCap = maximized
+    ? input.viewportHeight
+    : Math.max(MIN_DRAWER_HEIGHT, Math.floor(input.viewportHeight * MAX_DRAWER_HEIGHT_RATIO));
   if (input.chatColumnHeight === undefined) return windowCap;
   // The composer overlays the timeline, so flex layout cannot reserve its
   // height; without this cap a tall drawer pushes it into the header.
@@ -1641,8 +1641,13 @@ export default function ThreadTerminalDrawer({
   );
   const drawerRef = useRef<HTMLElement | null>(null);
   const [drawerLayout, setDrawerLayout] = useState(() => readDrawerLayout(null));
-  const maxDrawerHeight = resolveTerminalDrawerMaxHeight({ ...drawerLayout, composerHeight });
-  const drawerHeight = clampDrawerHeight(height, maxDrawerHeight);
+  const maximized = useTerminalDrawerMaximized((state) => state.maximized) && !isPanel;
+  const setMaximized = useTerminalDrawerMaximized((state) => state.setMaximized);
+  const maxDrawerHeight = resolveTerminalDrawerMaxHeight(
+    { ...drawerLayout, composerHeight },
+    maximized,
+  );
+  const drawerHeight = maximized ? maxDrawerHeight : clampDrawerHeight(height, maxDrawerHeight);
   // A drag only writes the drawer's style; the store hears the height once, at
   // pointerup. The custom property outranks the rendered height while it is set.
   const resizeStateRef = useRef<{
@@ -1827,6 +1832,8 @@ export default function ThreadTerminalDrawer({
   const handleResizePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return;
     event.preventDefault();
+    // Dragging hands control back to the stored height.
+    if (maximized) setMaximized(false);
     event.currentTarget.setPointerCapture(event.pointerId);
     resizeStateRef.current = {
       pointerId: event.pointerId,
@@ -1883,7 +1890,7 @@ export default function ThreadTerminalDrawer({
       if (resizeState) {
         const liveHeight = clampDrawerHeight(
           resizeState.height,
-          resolveTerminalDrawerMaxHeight({ ...layout, composerHeight }),
+          resolveTerminalDrawerMaxHeight({ ...layout, composerHeight }, maximized),
         );
         if (liveHeight !== resizeState.height) {
           resizeState.height = liveHeight;
