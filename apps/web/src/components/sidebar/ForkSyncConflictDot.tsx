@@ -2,6 +2,7 @@ import { useGT } from "gt-react";
 import { useEffect, useState } from "react";
 
 import { isElectron } from "../../env";
+import { useClientSettings } from "../../hooks/useSettings";
 
 const POLL_MS = 30 * 60 * 1000;
 
@@ -25,14 +26,18 @@ async function fetchConflictIssueUrl(): Promise<string | null> {
   }
 }
 
-/** Fork-only: a yellow dot on the update button while the upstream sync has an open conflict issue. */
+/**
+ * Fork-only, for the fork's maintainer: a yellow dot on the update button while the upstream sync has an open conflict issue.
+ * Hidden opt-in: set `forkSyncWarningsEnabled: true` in the desktop client-settings.json.
+ */
 export function ForkSyncConflictDot() {
   const gt = useGT();
+  const enabled = useClientSettings((settings) => settings.forkSyncWarningsEnabled);
   const [issueUrl, setIssueUrl] = useState<string | null>(null);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- polls the fork's GitHub issues
   useEffect(() => {
-    if (!isElectron) return;
+    if (!isElectron || !enabled) return;
     let cancelled = false;
     const check = () =>
       void fetchConflictIssueUrl().then((url) => {
@@ -44,9 +49,9 @@ export function ForkSyncConflictDot() {
       cancelled = true;
       window.clearInterval(interval);
     };
-  }, []);
+  }, [enabled]);
 
-  if (issueUrl === null) return null;
+  if (!enabled || issueUrl === null) return null;
   return (
     <button
       type="button"

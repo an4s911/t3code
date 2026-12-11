@@ -20,6 +20,15 @@ While the setting is on, the background grain uses a pre-rendered image of the s
 
 A yellow dot appears on the sidebar update button while the fork's automatic upstream sync is blocked by a conflict (an open `sync-conflict` issue in this repo). Click the dot to open the issue. The app checks every 30 minutes.
 
+It's meant for the fork's maintainer, so it's off by default and has no switch in Settings. To turn it on:
+
+1. Quit Barmaja.
+2. Open `~/.t3/userdata/client-settings.json` (or `$T3CODE_HOME/userdata/client-settings.json` if you set `T3CODE_HOME`).
+3. Add `"forkSyncWarningsEnabled": true` next to the other settings (mind the commas: the file is JSON).
+4. Start Barmaja.
+
+Remove the line, or set it to `false`, to turn it off again.
+
 ## Branding
 
 - The app is named **Barmaja**: window title, About dialog, app name, and the Linux link-handler entry.
