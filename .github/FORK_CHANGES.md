@@ -6,10 +6,6 @@ To see the exact code difference, compare the `anas` branch with the upstream ni
 
 ## Features
 
-### Cite selection with a keyboard shortcut
-
-A new keybinding command, **Chat: Cite Selection** (`chat.citeSelection`). Select text in an assistant reply and press the shortcut to quote it into the composer, the same as clicking **Cite** in the selection toolbar. It has no default shortcut; set one in **Settings → Keybindings** or in `keybindings.json`. With no reply text selected, the key passes through to other shortcuts.
-
 ### Pinch to zoom
 
 A **Pinch to zoom** setting (Settings → Appearance → Interface → Advanced, desktop app only, off by default). When on, pinching on a touchpad or touchscreen zooms the app in place, like pinch zoom in a browser: the page is magnified around your fingers without reflowing, up to 5x. It works in the main window, thread pop-outs, and Browser panel pages, and is separate from **Ctrl+=** app zoom. Upstream keeps pinch zoom off (Electron's default).
