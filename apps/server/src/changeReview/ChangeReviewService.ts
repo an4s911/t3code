@@ -5,6 +5,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
+import { resolveChangeReviewModelSelection } from "@t3tools/shared/serverSettings";
 import * as Context from "effect/Context";
 import * as Digest from "effect/crypto/Digest";
 import * as DateTime from "effect/DateTime";
@@ -16,6 +17,7 @@ import * as Option from "effect/Option";
 
 import * as CheckpointDiffQuery from "../checkpointing/CheckpointDiffQuery.ts";
 import * as ProjectStore from "../orchestration-v2/ProjectStore.ts";
+import * as ProviderRegistry from "../provider/ProviderRegistry.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ServerSettings from "../serverSettings.ts";
 import * as TextGeneration from "../textGeneration/TextGeneration.ts";
@@ -45,6 +47,7 @@ const make = Effect.gen(function* () {
   const projects = yield* ProjectStore.ProjectStoreV2;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const textGeneration = yield* TextGeneration.TextGeneration;
+  const providerRegistry = yield* ProviderRegistry.ProviderRegistry;
   const fileSystem = yield* FileSystem.FileSystem;
   const digest = yield* Digest.Digest;
   const scope = yield* Effect.scope;
@@ -155,7 +158,10 @@ const make = Effect.gen(function* () {
         threadTitle,
         request,
       }),
-      modelSelection: projectSettings.textGenerationModelSelection,
+      modelSelection: resolveChangeReviewModelSelection(
+        projectSettings,
+        yield* providerRegistry.getProviders,
+      ),
       projectId: threadRecord.projectId,
       responseTimeout: "4 minutes",
     }).pipe(
@@ -196,7 +202,16 @@ const make = Effect.gen(function* () {
         Digest.sha256,
         new TextEncoder().encode(reviewDiffMaterial(diff)),
       )).slice(0, 24);
-      const key = `${input.threadId}:${diffHash}`;
+      // A different review model writes a different review, so it gets its own cache entry.
+      const settings = yield* serverSettings.getSettings.pipe(Effect.option);
+      const model = Option.match(settings, {
+        onNone: () => "",
+        onSome: (value) => {
+          const selection = value.changeReviewModelSelection ?? value.textGenerationModelSelection;
+          return `${selection.instanceId}/${selection.model}`;
+        },
+      });
+      const key = `${input.threadId}:${diffHash}:${model}`;
       const cached = reviews.get(key);
       if (cached !== undefined && input.regenerate !== true) return yield* Deferred.await(cached);
 
