@@ -941,45 +941,51 @@ function ReviewFooter({
   const requested = request.trim().length > 0;
   return (
     <footer className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-t px-4 py-3 sm:px-8">
-      <div className="flex items-center gap-2">
-        {hasPrevious ? (
-          <Button variant="outline" aria-label={gt`Previous change`} onClick={onPrevious}>
+      <NotePopover
+        value={request}
+        title={gt`Request a change`}
+        placeholder={gt`Say what should be different. It's sent with your review at the end.`}
+        saveLabel={gt`Save request`}
+        onSave={onRequest}
+        side="top"
+        align="start"
+        trigger={
+          <Button
+            variant={requested ? "warning-outline" : "outline"}
+            aria-label={requested ? gt`Change requested` : gt`Request change`}
+          />
+        }
+      >
+        <FlagIcon />
+        <span className="max-sm:hidden">
+          {requested ? <T>Change requested</T> : <T>Request change</T>}
+        </span>
+      </NotePopover>
+      {/* Fixed sizes keep Next under the pointer from one change to the next. */}
+      <div className="flex min-w-0 flex-col items-end gap-1">
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            className={cn("w-28 max-sm:w-9", !hasPrevious && "invisible")}
+            aria-label={gt`Previous change`}
+            aria-hidden={!hasPrevious}
+            disabled={!hasPrevious}
+            onClick={onPrevious}
+          >
             <ChevronLeftIcon />
             <span className="max-sm:hidden">
               <T>Previous</T>
             </span>
           </Button>
-        ) : null}
-        <NotePopover
-          value={request}
-          title={gt`Request a change`}
-          placeholder={gt`Say what should be different. It's sent with your review at the end.`}
-          saveLabel={gt`Save request`}
-          onSave={onRequest}
-          side="top"
-          align="start"
-          trigger={<Button variant={requested ? "warning-outline" : "outline"} />}
-        >
-          <FlagIcon />
-          {requested ? <T>Change requested</T> : <T>Request change</T>}
-        </NotePopover>
+          <Button className="w-36" onClick={onNext}>
+            {next ? <T>Next</T> : <T>Finish review</T>}
+            <ChevronRightIcon />
+          </Button>
+        </div>
+        <span className="h-4 w-full max-w-full truncate text-end text-xs text-muted-foreground max-sm:max-w-46 sm:max-w-66">
+          {next ? stepTitle(next, gt) : null}
+        </span>
       </div>
-      <Button className="min-w-0" onClick={onNext}>
-        {next ? (
-          <>
-            <span className="shrink-0 opacity-65 max-sm:hidden">
-              <T>Next</T>
-            </span>
-            <span className="min-w-0 truncate max-sm:hidden">{stepTitle(next, gt)}</span>
-            <span className="sm:hidden">
-              <T>Next</T>
-            </span>
-          </>
-        ) : (
-          <T>Finish review</T>
-        )}
-        <ChevronRightIcon />
-      </Button>
     </footer>
   );
 }
