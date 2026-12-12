@@ -489,18 +489,23 @@ function stepTitle(step: ReviewStep, gt: ReturnType<typeof useGT>) {
 
 /** Model text with its «marked» on-screen names set apart; rendered as text, never as HTML. */
 function Marked({ text }: { text: string }) {
-  return splitMarkedText(text).map((run, runIndex) =>
-    run.marked ? (
-      <span
-        // oxlint-disable-next-line react/no-array-index-key -- runs come from one fixed string
-        key={runIndex}
-        className="rounded-sm bg-foreground/6 px-1 box-decoration-clone"
-      >
-        {run.text}
-      </span>
-    ) : (
-      run.text
-    ),
+  // One inline box, so a flex-column parent lays the runs out as text rather than as rows.
+  return (
+    <span>
+      {splitMarkedText(text).map((run, runIndex) =>
+        run.marked ? (
+          <span
+            // oxlint-disable-next-line react/no-array-index-key -- runs come from one fixed string
+            key={runIndex}
+            className="inline rounded-sm bg-foreground/6 px-1 box-decoration-clone"
+          >
+            {run.text}
+          </span>
+        ) : (
+          run.text
+        ),
+      )}
+    </span>
   );
 }
 
