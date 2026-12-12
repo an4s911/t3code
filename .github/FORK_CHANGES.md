@@ -20,6 +20,19 @@ A **Middle-click autoscroll** setting (Settings → Appearance → Interface →
 
 A **Terminal: Toggle Maximized** keybinding command (Settings → Keybindings, unbound by default). While the bottom terminal drawer is open, it expands the drawer to fill the chat column, and pressing it again restores the previous height. Dragging the drawer's edge also leaves full height.
 
+### Change review
+
+Review a thread's changes one logical change at a time instead of file by file. Open it with the review button in the diff panel, or **Review thread changes** in the command palette. Barmaja asks your text generation model (Settings → Threads → Text generation) to group the thread's full diff into changes, each with a plain explanation, before and after notes, and the code. Minor edits such as copy, renames, and tests are hidden until you show them.
+
+On each change you can leave a comment or request a change. **Finish review** shows what you left. **Request changes** queues one structured message to the thread's agent. **Approve** only marks the review done and sends nothing.
+
+Good to know:
+
+- If the model is not available or its answer is unusable, the review falls back to one change per file. Use **Try again** to regenerate.
+- Grouping uses your text generation model and can cost money with a paid provider.
+- Groupings are cached on the server until it restarts. Your progress, comments, and requests are saved in the browser for each version of the diff. When the agent changes the code, a new review starts.
+- Web and desktop only. There are no screenshots of visual changes yet.
+
 ### Upstream sync warning on the update button
 
 A yellow dot appears on the sidebar update button while the fork's automatic upstream sync is blocked by a conflict (an open `sync-conflict` issue in this repo). Click the dot to open the issue. The app checks every 30 minutes.

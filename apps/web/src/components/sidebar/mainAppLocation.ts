@@ -4,13 +4,15 @@ import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
 import { resolveThreadRouteTarget, type ThreadRouteTarget } from "../../threadRoutes";
 
-/** Settings and Usage open as modals over the last main-app view. */
+/** Settings, Usage and change reviews open as modals over the last main-app view. */
 export function isAppModalPage(pathname: string) {
   return (
     pathname === "/settings" ||
     pathname.startsWith("/settings/") ||
     pathname === "/usage" ||
-    pathname === "/usage/"
+    pathname === "/usage/" ||
+    // Barmaja: change review
+    pathname.startsWith("/review/")
   );
 }
 
@@ -111,11 +113,12 @@ export function useNavigateToMainApp() {
 }
 
 /** Leaves Settings or Usage for the page that opened it. */
-export function useCloseAppModal() {
+export function useCloseAppModal(fallbackHref?: string) {
   const navigate = useNavigate();
   const router = useRouter();
   return () => {
-    const href = appModalReturnHref ?? mainAppHref ?? "/";
+    // Barmaja: change review falls back to its thread when opened by direct link.
+    const href = appModalReturnHref ?? fallbackHref ?? mainAppHref ?? "/";
     const returnIndex = appModalReturnHistoryIndex ?? Number.NaN;
     const steps = router.state.location.state.__TSR_index - returnIndex;
     // Written as a negated comparison so a missing (NaN) history index also falls back to

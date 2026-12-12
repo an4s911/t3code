@@ -2,7 +2,12 @@ import type * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 
-import { type ChatAttachment, type ModelSelection, TextGenerationError } from "@t3tools/contracts";
+import {
+  ChangeReviewModelOutput,
+  type ChatAttachment,
+  type ModelSelection,
+  TextGenerationError,
+} from "@t3tools/contracts";
 import { formatGeneratedBranchName, sanitizeFeatureBranchName } from "@t3tools/shared/git";
 import { extractJsonObject } from "@t3tools/shared/schemaJson";
 
@@ -244,6 +249,18 @@ export function fromRunner(
     });
   });
 
+  const generateChangeReview: NonNullable<ProviderTextGeneration["generateChangeReview"]> =
+    Effect.fn(`${name}.generateChangeReview`)(function* (input) {
+      return yield* run({
+        operation: "generateChangeReview",
+        cwd: input.cwd,
+        modelSelection: input.modelSelection,
+        responseTimeout: input.responseTimeout,
+        prompt: input.prompt,
+        outputSchema: ChangeReviewModelOutput,
+      });
+    });
+
   return {
     generateCommitMessage,
     generatePrContent,
@@ -251,5 +268,6 @@ export function fromRunner(
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    generateChangeReview,
   } satisfies ProviderTextGeneration;
 }

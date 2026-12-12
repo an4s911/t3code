@@ -278,6 +278,7 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
           }),
       ),
     );
+  const nativeChangeReview = nativeGeneration.generateChangeReview;
   const textGeneration: ProviderInstance["textGeneration"] = {
     generateCommitMessage: (value) =>
       protect("generateCommitMessage", nativeGeneration.generateCommitMessage(value)),
@@ -294,6 +295,12 @@ export const makeManagedCodexProvider = Effect.fn("makeManagedCodexProvider")(fu
         "generateTranscriptionPostProcessing",
         nativeGeneration.generateTranscriptionPostProcessing(value),
       ),
+    ...(nativeChangeReview === undefined
+      ? {}
+      : {
+          generateChangeReview: (value) =>
+            protect("generateChangeReview", nativeChangeReview(value)),
+        }),
   };
   return {
     instanceId,

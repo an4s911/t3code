@@ -188,6 +188,11 @@ export function createReviewEnvironmentAtoms<R, E>(
     });
   };
   return {
+    // Barmaja: generating a change review may run a model, so it is a guarded command.
+    changeReview: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:review:change-review",
+      tag: WS_METHODS.changeReviewGet,
+    }),
     branchCommits: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:review:branch-commits",
       tag: WS_METHODS.reviewGetBranchCommits,

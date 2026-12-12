@@ -1,0 +1,138 @@
+import { type ChangeReview, ThreadId } from "@t3tools/contracts";
+import { describe, expect, it } from "vite-plus/test";
+
+import {
+  buildChangeRequestMessage,
+  currentPosition,
+  EMPTY_CHANGE_REVIEW_SESSION,
+  FINISH_POSITION,
+  hasFeedback,
+  partCodeBlocks,
+  shownChanges,
+} from "./changeReview.logic";
+
+const hunk = (id: string, additions: number) => ({
+  id,
+  header: "@@ -1 +1 @@",
+  lines: "+x",
+  additions,
+  deletions: 0,
+});
+
+const review: ChangeReview = {
+  threadId: ThreadId.make("thread-1"),
+  toTurnCount: 2,
+  diffHash: "abc",
+  generatedAt: "2026-12-12T00:00:00.000Z",
+  source: "model",
+  title: "Yearly prices",
+  files: [
+    {
+      path: "src/price.ts",
+      status: "modified",
+      additions: 3,
+      deletions: 0,
+      hunks: [hunk("h1", 1), hunk("h2", 2)],
+    },
+    { path: "logo.png", status: "modified", additions: 0, deletions: 0, binary: true, hunks: [] },
+  ],
+  changes: [
+    {
+      id: "c1",
+      kind: "logic",
+      title: "Added yearly prices",
+      why: "So customers can pay yearly.",
+      details: [],
+      parts: [{ title: "Yearly price", before: "", after: "", hunkIds: ["h1"] }],
+    },
+    {
+      id: "c2",
+      kind: "visual",
+      title: "Updated logo.png",
+      why: "",
+      details: [],
+      parts: [{ title: "logo.png", before: "", after: "", hunkIds: [] }],
+    },
+    {
+      id: "c3",
+      kind: "minor",
+      title: "Renamed a constant",
+      why: "",
+      details: [],
+      parts: [{ title: "Rename", before: "", after: "", hunkIds: ["h2"] }],
+    },
+  ],
+};
+
+describe("change review position", () => {
+  it("walks minor changes only when they are shown", () => {
+    expect(shownChanges(review, false).map((change) => change.id)).toEqual(["c1", "c2"]);
+    expect(shownChanges(review, true).map((change) => change.id)).toEqual(["c1", "c2", "c3"]);
+  });
+
+  it("falls back to the first shown change when the saved one is hidden", () => {
+    expect(currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: "c3" })).toBe("c1");
+    expect(
+      currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: "c3", showMinor: true }),
+    ).toBe("c3");
+    expect(
+      currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: FINISH_POSITION }),
+    ).toBe(FINISH_POSITION);
+  });
+});
+
+describe("partCodeBlocks", () => {
+  it("groups a part's hunks by file and names hunkless files by path", () => {
+    const [first] = review.changes;
+    expect(
+      partCodeBlocks(review.files, first!.parts[0]!).map((block) => [
+        block.file.path,
+        block.hunks.map((item) => item.id),
+        block.additions,
+      ]),
+    ).toEqual([["src/price.ts", ["h1"], 1]]);
+    expect(
+      partCodeBlocks(review.files, review.changes[1]!.parts[0]!).map((block) => block.file.path),
+    ).toEqual(["logo.png"]);
+  });
+});
+
+describe("buildChangeRequestMessage", () => {
+  it("lists requests, then comments, then the overall note", () => {
+    const session = {
+      ...EMPTY_CHANGE_REVIEW_SESSION,
+      requests: { c1: " Make yearly the default. ", c2: "  " },
+      comments: { c1: "Nice.", c3: "Is the new name clearer?" },
+      note: "Thanks!",
+    };
+    expect(hasFeedback(session)).toBe(true);
+    expect(buildChangeRequestMessage(review, session)).toBe(
+      [
+        "I reviewed the changes you made in this thread. Please update them as described below.",
+        "",
+        "## Changes to make",
+        "",
+        "### Change 1: Added yearly prices",
+        "Files: src/price.ts",
+        "Requested: Make yearly the default.",
+        "Comment: Nice.",
+        "",
+        "## Comments",
+        "Act on these only where they point to a real problem.",
+        "",
+        "### Change 3: Renamed a constant",
+        "Files: src/price.ts",
+        "Comment: Is the new name clearer?",
+        "",
+        "## Overall note",
+        "Thanks!",
+        "",
+        "Keep every other change as it is. When you are done, list what you changed for each item above.",
+      ].join("\n"),
+    );
+  });
+
+  it("has no feedback for an empty session", () => {
+    expect(hasFeedback(EMPTY_CHANGE_REVIEW_SESSION)).toBe(false);
+  });
+});

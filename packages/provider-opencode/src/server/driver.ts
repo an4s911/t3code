@@ -210,6 +210,8 @@ function selectOpenCodeRuntimeTextGeneration(
   v1: ProviderTextGeneration,
   v2: ProviderTextGeneration,
 ): ProviderTextGeneration {
+  const v1ChangeReview = v1.generateChangeReview;
+  const v2ChangeReview = v2.generateChangeReview;
   return {
     generateCommitMessage: (input) =>
       byOpenCodeRuntime(resolve, {
@@ -241,6 +243,12 @@ function selectOpenCodeRuntimeTextGeneration(
         v1: v1.generateTranscriptionPostProcessing(input),
         v2: v2.generateTranscriptionPostProcessing(input),
       }),
+    ...(v1ChangeReview === undefined || v2ChangeReview === undefined
+      ? {}
+      : {
+          generateChangeReview: (input) =>
+            byOpenCodeRuntime(resolve, { v1: v1ChangeReview(input), v2: v2ChangeReview(input) }),
+        }),
   };
 }
 
