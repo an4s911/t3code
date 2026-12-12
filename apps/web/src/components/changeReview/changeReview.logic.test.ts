@@ -7,6 +7,8 @@ import {
   EMPTY_CHANGE_REVIEW_SESSION,
   FINISH_POSITION,
   hasFeedback,
+  hunkRows,
+  linesSkippedBefore,
   partCodeBlocks,
   shownChanges,
 } from "./changeReview.logic";
@@ -94,6 +96,25 @@ describe("partCodeBlocks", () => {
     expect(
       partCodeBlocks(review.files, review.changes[1]!.parts[0]!).map((block) => block.file.path),
     ).toEqual(["logo.png"]);
+  });
+});
+
+describe("hunkRows", () => {
+  it("numbers old and new lines from the header and counts the gap to the next hunk", () => {
+    const first = {
+      ...hunk("h1", 1),
+      header: "@@ -10,3 +10,3 @@ function price()",
+      lines: " a\n-b\n+c\n d",
+    };
+    expect(hunkRows(first).map((row) => [row.kind, row.oldLine, row.newLine])).toEqual([
+      ["context", 10, 10],
+      ["delete", 11, null],
+      ["add", null, 11],
+      ["context", 12, 12],
+    ]);
+    const second = { ...hunk("h2", 1), header: "@@ -40,2 +40,3 @@" };
+    expect(linesSkippedBefore(undefined, first)).toBe(9);
+    expect(linesSkippedBefore(first, second)).toBe(27);
   });
 });
 

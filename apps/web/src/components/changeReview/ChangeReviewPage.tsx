@@ -9,8 +9,10 @@ import type { ChangeReview, ChangeReviewChange, EnvironmentId, ThreadId } from "
 import { msg, part, plural, T, useGT, Var } from "gt-react";
 import {
   ArrowRightIcon,
+  ChevronLeftIcon,
   ChevronRightIcon,
   CodeIcon,
+  EllipsisIcon,
   FlagIcon,
   InfoIcon,
   MessageSquareIcon,
@@ -45,6 +47,8 @@ import {
   EMPTY_CHANGE_REVIEW_SESSION,
   FINISH_POSITION,
   hasFeedback,
+  hunkRows,
+  linesSkippedBefore,
   minorChanges,
   partCodeBlocks,
   reviewTotals,
@@ -251,10 +255,15 @@ export function ChangeReviewPage({
         {review !== null && change ? (
           <ReviewFooter
             request={session.requests[change.id] ?? ""}
+            hasPrevious={index > 0}
             next={changes[index + 1] ?? null}
             onRequest={(text) =>
               update((previous) => ({ requests: { ...previous.requests, [change.id]: text } }))
             }
+            onPrevious={() => {
+              const previous = changes[index - 1];
+              if (previous) goTo(previous.id);
+            }}
             onNext={() => goTo(changes[index + 1]?.id ?? FINISH_POSITION)}
           />
         ) : null}
@@ -396,6 +405,14 @@ function kindLabel(kind: ChangeReviewChange["kind"], gt: ReturnType<typeof useGT
   }
 }
 
+function kindTextClass(kind: ChangeReviewChange["kind"]) {
+  return kind === "logic"
+    ? "text-info-foreground"
+    : kind === "visual"
+      ? "text-warning-foreground"
+      : "text-muted-foreground";
+}
+
 function ProgressSegment({
   change,
   number,
@@ -410,9 +427,7 @@ function ProgressSegment({
   onSelect: () => void;
 }) {
   const gt = useGT();
-  const kinds = [change.kind, ...(change.secondaryKind ? [change.secondaryKind] : [])]
-    .map((kind) => kindLabel(kind, gt))
-    .join(" + ");
+  const kinds = [change.kind, ...(change.secondaryKind ? [change.secondaryKind] : [])];
   return (
     <Tooltip>
       <TooltipTrigger
@@ -440,9 +455,20 @@ function ProgressSegment({
         />
       </TooltipTrigger>
       <TooltipPopup side="bottom">
-        <span className="flex max-w-60 flex-col gap-1">
-          <span className="text-muted-foreground">{gt`Change ${{ number }} · ${{ kinds }}`}</span>
-          <span className="font-medium">{change.title}</span>
+        <span className="flex w-56 flex-col gap-1 p-1.5">
+          <span className="text-muted-foreground">
+            {gt`Change ${{ number }}`}
+            {" · "}
+            {kinds.map((kind, kindIndex) => (
+              <span key={kind}>
+                {kindIndex > 0 ? " + " : null}
+                <span className={cn("font-semibold", kindTextClass(kind))}>
+                  {kindLabel(kind, gt)}
+                </span>
+              </span>
+            ))}
+          </span>
+          <span className="text-sm font-semibold">{change.title}</span>
           <span className="text-muted-foreground">
             {current ? gt`You're here` : viewed ? gt`Viewed` : gt`Not viewed yet`}
           </span>
@@ -577,7 +603,6 @@ function ChangeView({
             change={change}
             part={changePart}
             number={partIndex + 1}
-            defaultOpen={partIndex === 0}
           />
         ))}
       </div>
@@ -590,13 +615,11 @@ function PartView({
   change,
   part: changePart,
   number,
-  defaultOpen,
 }: {
   review: ChangeReview;
   change: ChangeReviewChange;
   part: ChangeReview["changes"][number]["parts"][number];
   number: number;
-  defaultOpen: boolean;
 }) {
   const blocks = partCodeBlocks(review.files, changePart);
   const additions = blocks.reduce((sum, block) => sum + block.additions, 0);
@@ -604,24 +627,15 @@ function PartView({
   const hasStory = changePart.before.length > 0 || changePart.after.length > 0;
   return (
     <div className="grid grid-cols-1 gap-2 border-t py-6 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-4">
-      <span
-        className={cn(
-          "text-xl font-semibold tabular-nums",
-          change.kind === "logic"
-            ? "text-info-foreground"
-            : change.kind === "visual"
-              ? "text-warning-foreground"
-              : "text-muted-foreground",
-        )}
-      >
+      <span className={cn("text-xl font-semibold tabular-nums", kindTextClass(change.kind))}>
         {String(number).padStart(2, "0")}
       </span>
       <div className="flex min-w-0 max-w-3xl flex-col gap-3.5">
         <span className="text-lg font-semibold">{changePart.title}</span>
         {hasStory ? (
           <div className="grid grid-cols-1 items-stretch gap-1 text-sm sm:grid-cols-[minmax(0,1fr)_1.75rem_minmax(0,1fr)] sm:text-base">
-            <div className="flex flex-col gap-1 rounded-lg border px-4 py-3 text-muted-foreground">
-              <span className="text-xs font-semibold">
+            <div className="flex flex-col gap-1 rounded-lg bg-destructive/5 px-4 py-3 text-muted-foreground dark:bg-destructive/10">
+              <span className="text-xs font-semibold text-destructive-foreground">
                 <T>Before</T>
               </span>
               {changePart.before.length > 0 ? changePart.before : <T>Nothing</T>}
@@ -629,8 +643,8 @@ function PartView({
             <span className="grid place-items-center text-muted-foreground">
               <ArrowRightIcon className="size-4 max-sm:rotate-90" />
             </span>
-            <div className="flex flex-col gap-1 rounded-lg bg-muted px-4 py-3">
-              <span className="text-xs font-semibold text-muted-foreground">
+            <div className="flex flex-col gap-1 rounded-lg bg-success/8 px-4 py-3 dark:bg-success/12">
+              <span className="text-xs font-semibold text-success-foreground">
                 <T>After</T>
               </span>
               {changePart.after.length > 0 ? changePart.after : <T>Removed</T>}
@@ -646,7 +660,7 @@ function PartView({
           </div>
         ) : null}
         {blocks.length > 0 ? (
-          <Collapsible defaultOpen={defaultOpen}>
+          <Collapsible>
             <CollapsibleTrigger className="group inline-flex items-center gap-2 py-1 text-sm text-muted-foreground">
               <ChevronRightIcon className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" />
               <CodeIcon className="size-4" />
@@ -668,7 +682,7 @@ function PartView({
             <CollapsiblePanel>
               <div className="mt-2.5 flex flex-col gap-3">
                 {blocks.map((block) => (
-                  <CodeBlockView key={block.file.path} block={block} showPath={blocks.length > 1} />
+                  <CodeBlockView key={block.file.path} block={block} />
                 ))}
               </div>
             </CollapsiblePanel>
@@ -679,54 +693,80 @@ function PartView({
   );
 }
 
-function CodeBlockView({
-  block,
-  showPath,
-}: {
-  block: ReturnType<typeof partCodeBlocks>[number];
-  showPath: boolean;
-}) {
+function CodeBlockView({ block }: { block: ReturnType<typeof partCodeBlocks>[number] }) {
+  const gt = useGT();
   return (
     <div className="overflow-hidden rounded-lg border bg-card font-mono text-xs leading-5.5">
-      {showPath || block.hunks.length === 0 ? (
-        <div className="border-b px-3.5 py-1.5 text-muted-foreground">
-          {block.file.previousPath ? `${block.file.previousPath} → ` : ""}
-          {block.file.path}
-          {block.file.binary ? (
-            <span>
-              {" · "}
-              <T>binary file</T>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="overflow-x-auto py-1.5">
-        {block.hunks.map((hunk) => (
-          <div key={hunk.id} className="min-w-max">
-            <div className="px-3.5 py-1 text-muted-foreground">{hunk.header}</div>
-            {hunk.lines.split("\n").map((line, lineIndex) => (
-              <div
-                // oxlint-disable-next-line react/no-array-index-key -- diff lines repeat and never reorder
-                key={lineIndex}
-                className={cn(
-                  "flex whitespace-pre",
-                  line.startsWith("+") && "bg-success/12",
-                  line.startsWith("-") && "bg-destructive/12",
-                )}
-              >
-                <span className="w-7 shrink-0 select-none text-center text-muted-foreground">
-                  {line.startsWith("+") ? "+" : line.startsWith("-") ? "−" : " "}
-                </span>
-                <span className="pe-3.5">{line.slice(1)}</span>
-              </div>
-            ))}
-            {hunk.truncated ? (
-              <div className="px-3.5 py-1 text-muted-foreground">
-                <T>More lines in the diff panel</T>
-              </div>
-            ) : null}
-          </div>
-        ))}
+      <div className="border-b bg-muted/50 px-3.5 py-1.5 text-muted-foreground">
+        {block.file.previousPath ? `${block.file.previousPath} → ` : ""}
+        {block.file.path}
+        {block.file.binary ? (
+          <span>
+            {" · "}
+            <T>binary file</T>
+          </span>
+        ) : null}
+      </div>
+      <div className="overflow-x-auto">
+        {block.hunks.map((hunk, hunkIndex) => {
+          const skipped = linesSkippedBefore(
+            hunkIndex > 0 ? block.hunks[hunkIndex - 1] : undefined,
+            hunk,
+          );
+          return (
+            <div key={hunk.id} className="min-w-max">
+              {skipped > 0 ? (
+                <div
+                  className={cn(
+                    "flex items-center gap-2 border-y border-dashed bg-muted/40 px-3.5 py-0.5 font-sans text-muted-foreground",
+                    hunkIndex === 0 && "border-t-0",
+                  )}
+                >
+                  <EllipsisIcon className="size-3.5" />
+                  {gt`${plural(
+                    { count: skipped },
+                    {
+                      one: part`${{ count: skipped }} line skipped`,
+                      other: part`${{ count: skipped }} lines skipped`,
+                    },
+                  )}`}
+                </div>
+              ) : (
+                <div className={cn("h-1.5", hunkIndex > 0 && "border-t border-dashed")} />
+              )}
+              {hunkRows(hunk).map((row, rowIndex) => (
+                <div
+                  // oxlint-disable-next-line react/no-array-index-key -- diff lines repeat and never reorder
+                  key={rowIndex}
+                  className={cn(
+                    "flex whitespace-pre",
+                    row.kind === "add" && "bg-success/12",
+                    row.kind === "delete" && "bg-destructive/12",
+                  )}
+                >
+                  <span className="w-10 shrink-0 select-none pe-2 text-end text-muted-foreground/70 tabular-nums">
+                    {row.oldLine ?? ""}
+                  </span>
+                  <span className="w-10 shrink-0 select-none pe-2 text-end text-muted-foreground/70 tabular-nums">
+                    {row.newLine ?? ""}
+                  </span>
+                  <span className="w-5 shrink-0 select-none text-center text-muted-foreground">
+                    {row.kind === "add" ? "+" : row.kind === "delete" ? "−" : " "}
+                  </span>
+                  <span className={cn("pe-3.5", row.kind === "note" && "text-muted-foreground")}>
+                    {row.text}
+                  </span>
+                </div>
+              ))}
+              {hunk.truncated ? (
+                <div className="px-3.5 py-1 text-muted-foreground">
+                  <T>More lines in the diff panel</T>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        {block.hunks.length > 0 ? <div className="h-1.5" /> : null}
       </div>
     </div>
   );
@@ -812,32 +852,46 @@ function NotePopover({
 
 function ReviewFooter({
   request,
+  hasPrevious,
   next,
   onRequest,
+  onPrevious,
   onNext,
 }: {
   request: string;
+  hasPrevious: boolean;
   next: ChangeReviewChange | null;
   onRequest: (text: string) => void;
+  onPrevious: () => void;
   onNext: () => void;
 }) {
   const gt = useGT();
   const requested = request.trim().length > 0;
   return (
     <footer className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-t px-4 py-3 sm:px-8">
-      <NotePopover
-        value={request}
-        title={gt`Request a change`}
-        placeholder={gt`Say what should be different. It's sent with your review at the end.`}
-        saveLabel={gt`Save request`}
-        onSave={onRequest}
-        side="top"
-        align="start"
-        trigger={<Button variant={requested ? "warning-outline" : "outline"} />}
-      >
-        <FlagIcon />
-        {requested ? <T>Change requested</T> : <T>Request change</T>}
-      </NotePopover>
+      <div className="flex items-center gap-2">
+        {hasPrevious ? (
+          <Button variant="outline" aria-label={gt`Previous change`} onClick={onPrevious}>
+            <ChevronLeftIcon />
+            <span className="max-sm:hidden">
+              <T>Previous</T>
+            </span>
+          </Button>
+        ) : null}
+        <NotePopover
+          value={request}
+          title={gt`Request a change`}
+          placeholder={gt`Say what should be different. It's sent with your review at the end.`}
+          saveLabel={gt`Save request`}
+          onSave={onRequest}
+          side="top"
+          align="start"
+          trigger={<Button variant={requested ? "warning-outline" : "outline"} />}
+        >
+          <FlagIcon />
+          {requested ? <T>Change requested</T> : <T>Request change</T>}
+        </NotePopover>
+      </div>
       <Button className="min-w-0" onClick={onNext}>
         {next ? (
           <>

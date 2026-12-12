@@ -13,6 +13,8 @@ const MAX_REVIEW_HUNK_CHARS = 1_500_000;
 // Bounds the patch a cheap model reads; hunks past it are listed by header only.
 const MAX_PROMPT_PATCH_CHARS = 60_000;
 const MAX_PROMPT_HUNK_LINES = 80;
+// Part of every review's hash, so a prompt change regenerates reviews instead of reusing old ones.
+const CHANGE_REVIEW_PROMPT_VERSION = 2;
 
 export interface ParsedReviewDiff {
   readonly files: ReadonlyArray<ChangeReviewFile>;
@@ -155,12 +157,13 @@ export function parseReviewDiff(input: {
   return { files, truncated };
 }
 
-/** What a review's diff hash covers: every patch it was built from. */
+/** What a review's hash covers: every patch it was built from, and the prompt that reads them. */
 export function reviewDiffMaterial(input: {
   readonly diff: string;
   readonly repositories?: ReadonlyArray<ThreadTurnRepositoryDiff> | undefined;
 }) {
   return [
+    `v${CHANGE_REVIEW_PROMPT_VERSION}\0`,
     input.diff,
     ...(input.repositories ?? []).map(
       (repository) => `\0${repository.relativePath}\0${repository.diff}`,
@@ -201,21 +204,28 @@ export function buildChangeReviewPrompt(input: {
   }
   return [
     "You help a person review code that a coding agent wrote. Split the diff below into the logical changes a reviewer should read, in story order: the change that makes the others possible comes first.",
-    "Write for someone who knows the product but did not read the code. Use plain, short sentences. No marketing words.",
+    "Write for someone who uses the product but did not read the code. Use plain, short sentences. No marketing words.",
+    "",
+    "Plain language rule: change titles, part titles, before, after and example describe what the app or the user does, in everyday words. Never write function, file, component, variable, type or setting names, and never write code or calls like name(args). The code is shown next to your text, so do not repeat it.",
+    'Bad part title: "holdTargets in bottomBar.ts". Good part title: "Holding a tab offers the other screen".',
+    'Bad after: "holdTargets returns the other of Month and Owes." Good after: "Holding Month offers Owes, and holding Owes offers Month."',
+    "Bad example: \"holdTargets('month', true) gives ['owes']\". Good example: \"Holding Month shows Owes. With Owes turned off, holding Month shows nothing.\"",
     "",
     "Return a JSON object with keys: title, changes.",
     "- title: a short name for the whole piece of work (at most 8 words).",
     "- changes: an array. Each change has keys kind, secondaryKind, title, why, details, parts.",
-    '  - kind: "logic" (behaviour, data, rules), "visual" (what the user sees on screen) or "minor" (renames, copy edits, tests, version bumps, formatting, generated files).',
+    '  - kind: "logic" (changes how the app behaves: rules, data, results), "visual" (changes what the user sees on screen) or "minor".',
+    '  - Use "minor" for anything that does not by itself change behaviour or what the user sees: wiring and plumbing, imports, renames, moving code, types, tests, config, version bumps, formatting, generated files, comments, and glue that only connects a change already described in another change. When a change only hooks up something another change built, it is minor.',
     '  - secondaryKind: "logic" or "visual" when the change is also the other kind, otherwise null.',
-    "  - title: what changed, as a short sentence in past tense (at most 10 words).",
+    "  - title: what changed for the user or the app, as a short sentence in past tense (at most 10 words).",
     '  - why: one sentence saying why, starting with "So" or "Because". Empty string if the diff does not say.',
-    "  - details: 0 to 3 short facts a reviewer should know (edge cases, what stays the same).",
+    "  - details: 0 to 3 short facts a reviewer should know (edge cases, what stays the same), in the same plain language.",
     "  - parts: 1 to 4 sub-changes. Each has keys title, before, after, example, hunks.",
-    "    - before / after: one or two sentences on how it worked before and after. Empty strings for a new or deleted thing when one side has nothing to say.",
-    "    - example: a concrete example with real values from the diff, or null.",
+    "    - title: what this sub-change does, in plain words (at most 8 words).",
+    "    - before / after: one or two sentences on what the app or user did before and does after. Empty strings for a new or deleted thing when one side has nothing to say.",
+    "    - example: a concrete scenario a person could try, with real values from the diff, or null.",
     '    - hunks: the ids of the hunks (like "h3") that make this sub-change. Every hunk id should appear in exactly one part.',
-    "Group hunks from different files together when they serve one purpose. Keep minor changes separate from logic and visual changes.",
+    "Group hunks from different files together when they serve one purpose. Keep minor changes separate from logic and visual changes, and keep the main changes few.",
     "",
     `Thread: ${input.threadTitle}`,
     ...(input.request.trim().length === 0

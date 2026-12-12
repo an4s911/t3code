@@ -22,7 +22,7 @@ A **Terminal: Toggle Maximized** keybinding command (Settings → Keybindings, u
 
 ### Change review
 
-Review a thread's changes one logical change at a time instead of file by file. Open it with the review button in the diff panel, or **Review thread changes** in the command palette. Barmaja asks your text generation model (Settings → Threads → Text generation) to group the thread's full diff into changes, each with a plain explanation, before and after notes, and the code. Minor edits such as copy, renames, and tests are hidden until you show them.
+Review a thread's changes one logical change at a time instead of file by file. Open it with the review button in the diff panel, or **Review thread changes** in the command palette. Barmaja asks your text generation model (Settings → Threads → Text generation) to group the thread's full diff into changes, each with a plain explanation, before and after notes, and the code (collapsed, with line numbers). Minor edits such as wiring, renames, copy, and tests are hidden until you show them. Use **Previous** and **Next** to move between changes, or click a step in the progress bar.
 
 On each change you can leave a comment or request a change. **Finish review** shows what you left. **Request changes** queues one structured message to the thread's agent. **Approve** only marks the review done and sends nothing.
 

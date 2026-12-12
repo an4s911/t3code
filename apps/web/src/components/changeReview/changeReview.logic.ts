@@ -2,6 +2,7 @@ import type {
   ChangeReview,
   ChangeReviewChange,
   ChangeReviewFile,
+  ChangeReviewHunk,
   ChangeReviewPart,
 } from "@t3tools/contracts";
 
@@ -86,6 +87,68 @@ export function partCodeBlocks(
       },
     ];
   });
+}
+
+const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+
+function hunkRange(header: string) {
+  const match = HUNK_HEADER.exec(header);
+  if (!match) return null;
+  return {
+    oldStart: Number(match[1]),
+    oldCount: match[2] === undefined ? 1 : Number(match[2]),
+    newStart: Number(match[3]),
+    newCount: match[4] === undefined ? 1 : Number(match[4]),
+  };
+}
+
+export interface DiffRow {
+  readonly kind: "add" | "delete" | "context" | "note";
+  readonly oldLine: number | null;
+  readonly newLine: number | null;
+  readonly text: string;
+}
+
+/** A hunk's lines with old and new line numbers, counted from its `@@` header. */
+export function hunkRows(hunk: ChangeReviewHunk): Array<DiffRow> {
+  const range = hunkRange(hunk.header);
+  let oldLine = range?.oldStart ?? null;
+  let newLine = range?.newStart ?? null;
+  return hunk.lines.split("\n").map((line): DiffRow => {
+    const text = line.slice(1);
+    if (line.startsWith("\\")) return { kind: "note", oldLine: null, newLine: null, text: line };
+    if (line.startsWith("+")) {
+      const row = { kind: "add" as const, oldLine: null, newLine, text };
+      if (newLine !== null) newLine += 1;
+      return row;
+    }
+    if (line.startsWith("-")) {
+      const row = { kind: "delete" as const, oldLine, newLine: null, text };
+      if (oldLine !== null) oldLine += 1;
+      return row;
+    }
+    const row = { kind: "context" as const, oldLine, newLine, text };
+    if (oldLine !== null) oldLine += 1;
+    if (newLine !== null) newLine += 1;
+    return row;
+  });
+}
+
+/** File lines not shown before `next`: since `previous`, or since the top of the file. */
+export function linesSkippedBefore(previous: ChangeReviewHunk | undefined, next: ChangeReviewHunk) {
+  const after = hunkRange(next.header);
+  if (after === null) return 0;
+  const before = previous ? hunkRange(previous.header) : null;
+  if (previous && before === null) return 0;
+  // A deleted file has no new side, so count its old side.
+  const useOld = after.newCount === 0 && (before === null || before.newCount === 0);
+  const end =
+    before === null
+      ? 1
+      : useOld
+        ? before.oldStart + before.oldCount
+        : before.newStart + before.newCount;
+  return Math.max(0, (useOld ? after.oldStart : after.newStart) - end);
 }
 
 /** The files a change touches, for the message to the agent. */
