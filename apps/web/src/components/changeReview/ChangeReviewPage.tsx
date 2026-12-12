@@ -49,10 +49,10 @@ import {
   hasFeedback,
   hunkRows,
   linesSkippedBefore,
-  minorChanges,
   partCodeBlocks,
   reviewTotals,
-  shownChanges,
+  type ReviewStep,
+  reviewSteps,
 } from "./changeReview.logic";
 import {
   type ChangeReviewLoad,
@@ -186,7 +186,7 @@ export function ChangeReviewPage({
   };
 
   const position = review === null ? null : currentPosition(review, session);
-  const changes = review === null ? [] : shownChanges(review, session.showMinor);
+  const changes = review === null ? [] : reviewSteps(review);
   const index = changes.findIndex((change) => change.id === position);
   const change = index === -1 ? null : changes[index];
 
@@ -200,7 +200,6 @@ export function ChangeReviewPage({
           session={session}
           position={position}
           onGoTo={goTo}
-          onToggleMinor={() => update((previous) => ({ showMinor: !previous.showMinor }))}
         />
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <div className="mx-auto flex w-full max-w-5xl flex-col gap-9 px-4 py-6 sm:px-8 sm:py-10 lg:px-12">
@@ -279,7 +278,6 @@ function ReviewHeader({
   session,
   position,
   onGoTo,
-  onToggleMinor,
 }: {
   threadTitle: string | null;
   branch: string | null;
@@ -287,11 +285,9 @@ function ReviewHeader({
   session: ChangeReviewSession;
   position: string | null;
   onGoTo: (position: string) => void;
-  onToggleMinor: () => void;
 }) {
   const gt = useGT();
-  const changes = review === null ? [] : shownChanges(review, session.showMinor);
-  const minorCount = review === null ? 0 : minorChanges(review).length;
+  const changes = review === null ? [] : reviewSteps(review);
   const index = changes.findIndex((change) => change.id === position);
   const totals = review === null ? null : reviewTotals(review.files);
   const title = review?.title ?? threadTitle ?? gt`Change review`;
@@ -360,27 +356,6 @@ function ReviewHeader({
             {position === FINISH_POSITION ? <T>Done</T> : `${index + 1} / ${changes.length}`}
           </span>
         ) : null}
-        {minorCount > 0 ? (
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  size="compact"
-                  variant={session.showMinor ? "secondary" : "outline"}
-                  aria-pressed={session.showMinor}
-                  onClick={onToggleMinor}
-                />
-              }
-            >
-              {gt`+ ${{ count: minorCount }} minor`}
-            </TooltipTrigger>
-            <TooltipPopup side="bottom">
-              {session.showMinor
-                ? gt`Hide the minor changes from the bar`
-                : gt`Show the ${{ count: minorCount }} minor changes (renames, copy, tests, versions) in the bar`}
-            </TooltipPopup>
-          </Tooltip>
-        ) : null}
       </div>
       <div className="flex items-center justify-end gap-1">
         {review !== null && position !== FINISH_POSITION ? (
@@ -420,7 +395,7 @@ function ProgressSegment({
   viewed,
   onSelect,
 }: {
-  change: ChangeReviewChange;
+  change: ReviewStep;
   number: number;
   current: boolean;
   viewed: boolean;
@@ -435,7 +410,7 @@ function ProgressSegment({
           // A bar segment, not a button look: it is a position in the review.
           <button
             type="button"
-            aria-label={change.title}
+            aria-label={stepTitle(change, gt)}
             aria-current={current ? "step" : undefined}
             className="flex shrink-0 items-center px-0.5 py-3"
             onClick={onSelect}
@@ -468,7 +443,7 @@ function ProgressSegment({
               </span>
             ))}
           </span>
-          <span className="text-sm font-semibold">{change.title}</span>
+          <span className="text-sm font-semibold">{stepTitle(change, gt)}</span>
           <span className="text-muted-foreground">
             {current ? gt`You're here` : viewed ? gt`Viewed` : gt`Not viewed yet`}
           </span>
@@ -476,6 +451,10 @@ function ProgressSegment({
       </TooltipPopup>
     </Tooltip>
   );
+}
+
+function stepTitle(step: ReviewStep, gt: ReturnType<typeof useGT>) {
+  return step.members ? gt`Minor changes` : step.title;
 }
 
 function KindBadge({ kind }: { kind: ChangeReviewChange["kind"] }) {
@@ -497,7 +476,7 @@ function ChangeView({
   onRegenerate,
 }: {
   review: ChangeReview;
-  change: ChangeReviewChange;
+  change: ReviewStep;
   index: number;
   total: number;
   session: ChangeReviewSession;
@@ -578,7 +557,7 @@ function ChangeView({
           </span>
         </div>
         <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-4xl">
-          {change.title}
+          {stepTitle(change, gt)}
         </h1>
         {change.why.length > 0 ? (
           <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
@@ -596,17 +575,47 @@ function ChangeView({
         ) : null}
       </section>
       <div className="flex flex-col">
-        {change.parts.map((changePart, partIndex) => (
-          <PartView
-            key={`${change.id}:${changePart.title}:${changePart.hunkIds.join(",")}`}
-            review={review}
-            change={change}
-            part={changePart}
-            number={partIndex + 1}
-          />
-        ))}
+        {change.members
+          ? change.members.map((member, memberIndex) => (
+              <MinorMemberView
+                key={member.id}
+                review={review}
+                member={member}
+                number={memberIndex + 1}
+              />
+            ))
+          : change.parts.map((changePart, partIndex) => (
+              <PartView
+                key={`${change.id}:${changePart.title}:${changePart.hunkIds.join(",")}`}
+                review={review}
+                change={change}
+                part={changePart}
+                number={partIndex + 1}
+              />
+            ))}
       </div>
     </>
+  );
+}
+
+type ChangeReviewPart = ChangeReviewChange["parts"][number];
+
+function StepRow({
+  number,
+  kind,
+  children,
+}: {
+  number: number;
+  kind: ChangeReviewChange["kind"];
+  children: ReactNode;
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-2 border-t py-6 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-4">
+      <span className={cn("text-xl font-semibold tabular-nums", kindTextClass(kind))}>
+        {String(number).padStart(2, "0")}
+      </span>
+      <div className="flex min-w-0 max-w-3xl flex-col gap-3.5">{children}</div>
+    </div>
   );
 }
 
@@ -618,157 +627,220 @@ function PartView({
 }: {
   review: ChangeReview;
   change: ChangeReviewChange;
-  part: ChangeReview["changes"][number]["parts"][number];
+  part: ChangeReviewPart;
   number: number;
 }) {
+  return (
+    <StepRow number={number} kind={change.kind}>
+      <span className="text-lg font-semibold">{changePart.title}</span>
+      <PartBody review={review} part={changePart} />
+    </StepRow>
+  );
+}
+
+/** One minor change inside the "Minor changes" step, with the model's text as written. */
+function MinorMemberView({
+  review,
+  member,
+  number,
+}: {
+  review: ChangeReview;
+  member: ChangeReviewChange;
+  number: number;
+}) {
+  return (
+    <StepRow number={number} kind="minor">
+      <span className="text-lg font-semibold">{member.title}</span>
+      {member.why.length > 0 ? (
+        <p className="text-muted-foreground">
+          <T>
+            Why: <Var>{member.why.replace(/^why:\s*/i, "")}</Var>
+          </T>
+        </p>
+      ) : null}
+      {member.details.length > 0 ? (
+        <ul className="list-disc space-y-1 ps-4 text-sm text-muted-foreground">
+          {member.details.map((detail) => (
+            <li key={detail}>{detail}</li>
+          ))}
+        </ul>
+      ) : null}
+      {member.parts.map((memberPart) => (
+        <div
+          key={`${memberPart.title}:${memberPart.hunkIds.join(",")}`}
+          className="flex flex-col gap-3.5"
+        >
+          {member.parts.length > 1 ? <span className="font-medium">{memberPart.title}</span> : null}
+          <PartBody review={review} part={memberPart} />
+        </div>
+      ))}
+    </StepRow>
+  );
+}
+
+function PartBody({ review, part: changePart }: { review: ChangeReview; part: ChangeReviewPart }) {
   const blocks = partCodeBlocks(review.files, changePart);
   const additions = blocks.reduce((sum, block) => sum + block.additions, 0);
   const deletions = blocks.reduce((sum, block) => sum + block.deletions, 0);
   const hasStory = changePart.before.length > 0 || changePart.after.length > 0;
   return (
-    <div className="grid grid-cols-1 gap-2 border-t py-6 sm:grid-cols-[2.5rem_minmax(0,1fr)] sm:gap-4">
-      <span className={cn("text-xl font-semibold tabular-nums", kindTextClass(change.kind))}>
-        {String(number).padStart(2, "0")}
-      </span>
-      <div className="flex min-w-0 max-w-3xl flex-col gap-3.5">
-        <span className="text-lg font-semibold">{changePart.title}</span>
-        {hasStory ? (
-          <div className="grid grid-cols-1 items-stretch gap-1 text-sm sm:grid-cols-[minmax(0,1fr)_1.75rem_minmax(0,1fr)] sm:text-base">
-            <div className="flex flex-col gap-1 rounded-lg bg-destructive/5 px-4 py-3 text-muted-foreground dark:bg-destructive/10">
-              <span className="text-xs font-semibold text-destructive-foreground">
-                <T>Before</T>
-              </span>
-              {changePart.before.length > 0 ? changePart.before : <T>Nothing</T>}
-            </div>
-            <span className="grid place-items-center text-muted-foreground">
-              <ArrowRightIcon className="size-4 max-sm:rotate-90" />
+    <>
+      {hasStory ? (
+        <div className="grid grid-cols-1 items-stretch gap-1 text-sm sm:grid-cols-[minmax(0,1fr)_1.75rem_minmax(0,1fr)] sm:text-base">
+          <div className="flex flex-col gap-1 rounded-lg border px-4 py-3 text-muted-foreground">
+            <span className="text-xs font-semibold">
+              <T>Before</T>
             </span>
-            <div className="flex flex-col gap-1 rounded-lg bg-success/8 px-4 py-3 dark:bg-success/12">
-              <span className="text-xs font-semibold text-success-foreground">
-                <T>After</T>
-              </span>
-              {changePart.after.length > 0 ? changePart.after : <T>Removed</T>}
-            </div>
+            {changePart.before.length > 0 ? changePart.before : <T>Nothing</T>}
           </div>
-        ) : null}
-        {changePart.example ? (
-          <div className="flex items-baseline gap-3 text-sm sm:text-base">
-            <span className="shrink-0 text-xs font-semibold text-muted-foreground">
-              <T>Example</T>
+          <span className="grid place-items-center text-muted-foreground">
+            <ArrowRightIcon className="size-4 max-sm:rotate-90" />
+          </span>
+          <div className="flex flex-col gap-1 rounded-lg bg-foreground/5 px-4 py-3">
+            <span className="text-xs font-semibold text-muted-foreground">
+              <T>After</T>
             </span>
-            <span>{changePart.example}</span>
+            {changePart.after.length > 0 ? changePart.after : <T>Removed</T>}
           </div>
-        ) : null}
-        {blocks.length > 0 ? (
-          <Collapsible>
-            <CollapsibleTrigger className="group inline-flex items-center gap-2 py-1 text-sm text-muted-foreground">
-              <ChevronRightIcon className="size-3.5 transition-transform group-data-[panel-open]:rotate-90" />
-              <CodeIcon className="size-4" />
-              <span className="font-medium text-foreground">
-                <T>Code</T>
-              </span>
-              <span className="min-w-0 truncate font-mono text-xs">
-                {blocks.length === 1 ? (
-                  blocks[0]?.file.path
-                ) : (
-                  <T>
-                    <Var>{blocks.length}</Var> files
-                  </T>
-                )}{" "}
-                <span className="text-success-foreground">+{additions}</span>{" "}
-                <span className="text-destructive-foreground">−{deletions}</span>
-              </span>
-            </CollapsibleTrigger>
-            <CollapsiblePanel>
-              <div className="mt-2.5 flex flex-col gap-3">
-                {blocks.map((block) => (
-                  <CodeBlockView key={block.file.path} block={block} />
-                ))}
-              </div>
-            </CollapsiblePanel>
-          </Collapsible>
-        ) : null}
-      </div>
-    </div>
+        </div>
+      ) : null}
+      {changePart.example ? (
+        <div className="flex items-baseline gap-3 text-sm sm:text-base">
+          <span className="shrink-0 text-xs font-semibold text-muted-foreground">
+            <T>Example</T>
+          </span>
+          <span>{changePart.example}</span>
+        </div>
+      ) : null}
+      {blocks.length > 0 ? (
+        <Collapsible>
+          {/* Sticks while its code scrolls past, so the code can be closed from anywhere. */}
+          <CollapsibleTrigger className="group sticky top-0 z-20 flex h-9 w-full items-center gap-2 bg-background text-sm text-muted-foreground">
+            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[panel-open]:rotate-90" />
+            <CodeIcon className="size-4 shrink-0" />
+            <span className="font-medium text-foreground">
+              <T>Code</T>
+            </span>
+            <span className="min-w-0 truncate font-mono text-xs">
+              {blocks.length === 1 ? (
+                blocks[0]?.file.path
+              ) : (
+                <T>
+                  <Var>{blocks.length}</Var> files
+                </T>
+              )}{" "}
+              <span className="text-success-foreground">+{additions}</span>{" "}
+              <span className="text-destructive-foreground">−{deletions}</span>
+            </span>
+          </CollapsibleTrigger>
+          {/* Visible overflow keeps the file headers inside sticky. */}
+          <CollapsiblePanel animate={false} className="overflow-visible">
+            <div className="mt-1 flex flex-col gap-3">
+              {blocks.map((block) => (
+                <CodeBlockView key={block.file.path} block={block} />
+              ))}
+            </div>
+          </CollapsiblePanel>
+        </Collapsible>
+      ) : null}
+    </>
   );
 }
 
 function CodeBlockView({ block }: { block: ReturnType<typeof partCodeBlocks>[number] }) {
   const gt = useGT();
+  const name = (
+    <span className="min-w-0 truncate">
+      {block.file.previousPath ? `${block.file.previousPath} → ` : ""}
+      {block.file.path}
+      {block.file.binary ? (
+        <span>
+          {" · "}
+          <T>binary file</T>
+        </span>
+      ) : null}
+    </span>
+  );
+  if (block.hunks.length === 0) {
+    return (
+      <div className="rounded-lg border bg-card px-3.5 py-1.5 font-mono text-xs text-muted-foreground">
+        {name}
+      </div>
+    );
+  }
   return (
-    <div className="overflow-hidden rounded-lg border bg-card font-mono text-xs leading-5.5">
-      <div className="border-b bg-muted/50 px-3.5 py-1.5 text-muted-foreground">
-        {block.file.previousPath ? `${block.file.previousPath} → ` : ""}
-        {block.file.path}
-        {block.file.binary ? (
-          <span>
-            {" · "}
-            <T>binary file</T>
-          </span>
-        ) : null}
-      </div>
-      <div className="overflow-x-auto">
-        {block.hunks.map((hunk, hunkIndex) => {
-          const skipped = linesSkippedBefore(
-            hunkIndex > 0 ? block.hunks[hunkIndex - 1] : undefined,
-            hunk,
-          );
-          return (
-            <div key={hunk.id} className="min-w-max">
-              {skipped > 0 ? (
-                <div
-                  className={cn(
-                    "flex items-center gap-2 border-y border-dashed bg-muted/40 px-3.5 py-0.5 font-sans text-muted-foreground",
-                    hunkIndex === 0 && "border-t-0",
-                  )}
-                >
-                  <EllipsisIcon className="size-3.5" />
-                  {gt`${plural(
-                    { count: skipped },
-                    {
-                      one: part`${{ count: skipped }} line skipped`,
-                      other: part`${{ count: skipped }} lines skipped`,
-                    },
-                  )}`}
-                </div>
-              ) : (
-                <div className={cn("h-1.5", hunkIndex > 0 && "border-t border-dashed")} />
-              )}
-              {hunkRows(hunk).map((row, rowIndex) => (
-                <div
-                  // oxlint-disable-next-line react/no-array-index-key -- diff lines repeat and never reorder
-                  key={rowIndex}
-                  className={cn(
-                    "flex whitespace-pre",
-                    row.kind === "add" && "bg-success/12",
-                    row.kind === "delete" && "bg-destructive/12",
-                  )}
-                >
-                  <span className="w-10 shrink-0 select-none pe-2 text-end text-muted-foreground/70 tabular-nums">
-                    {row.oldLine ?? ""}
-                  </span>
-                  <span className="w-10 shrink-0 select-none pe-2 text-end text-muted-foreground/70 tabular-nums">
-                    {row.newLine ?? ""}
-                  </span>
-                  <span className="w-5 shrink-0 select-none text-center text-muted-foreground">
-                    {row.kind === "add" ? "+" : row.kind === "delete" ? "−" : " "}
-                  </span>
-                  <span className={cn("pe-3.5", row.kind === "note" && "text-muted-foreground")}>
-                    {row.text}
-                  </span>
-                </div>
-              ))}
-              {hunk.truncated ? (
-                <div className="px-3.5 py-1 text-muted-foreground">
-                  <T>More lines in the diff panel</T>
-                </div>
-              ) : null}
-            </div>
-          );
-        })}
-        {block.hunks.length > 0 ? <div className="h-1.5" /> : null}
-      </div>
-    </div>
+    <Collapsible defaultOpen>
+      <CollapsibleTrigger className="group sticky top-9 z-10 flex w-full items-center gap-2 rounded-t-lg border bg-card px-3.5 py-1.5 text-start font-mono text-xs text-muted-foreground not-data-[panel-open]:rounded-b-lg">
+        <ChevronRightIcon className="size-3.5 shrink-0 transition-transform group-data-[panel-open]:rotate-90" />
+        {name}
+        <span className="ms-auto shrink-0">
+          <span className="text-success-foreground">+{block.additions}</span>{" "}
+          <span className="text-destructive-foreground">−{block.deletions}</span>
+        </span>
+      </CollapsibleTrigger>
+      <CollapsiblePanel>
+        <div className="overflow-x-auto rounded-b-lg border border-t-0 bg-card pb-1.5 font-mono text-xs leading-5.5">
+          {block.hunks.map((hunk, hunkIndex) => {
+            const skipped = linesSkippedBefore(
+              hunkIndex > 0 ? block.hunks[hunkIndex - 1] : undefined,
+              hunk,
+            );
+            return (
+              <div key={hunk.id} className="min-w-max">
+                {skipped > 0 ? (
+                  <div
+                    className={cn(
+                      "flex items-center gap-2 border-y border-dashed bg-muted/40 px-3.5 py-0.5 font-sans text-muted-foreground",
+                      hunkIndex === 0 && "border-t-0",
+                    )}
+                  >
+                    <EllipsisIcon className="size-3.5" />
+                    {gt`${plural(
+                      { count: skipped },
+                      {
+                        one: part`${{ count: skipped }} line skipped`,
+                        other: part`${{ count: skipped }} lines skipped`,
+                      },
+                    )}`}
+                  </div>
+                ) : (
+                  <div className={cn("h-1.5", hunkIndex > 0 && "border-t border-dashed")} />
+                )}
+                {hunkRows(hunk).map((row, rowIndex) => (
+                  <div
+                    // oxlint-disable-next-line react/no-array-index-key -- diff lines repeat and never reorder
+                    key={rowIndex}
+                    className={cn(
+                      "flex whitespace-pre",
+                      row.kind === "add" && "bg-success/12",
+                      row.kind === "delete" && "bg-destructive/12",
+                    )}
+                  >
+                    <span className="w-10 shrink-0 select-none pe-2 text-end text-muted-foreground/70 tabular-nums">
+                      {row.oldLine ?? ""}
+                    </span>
+                    <span className="w-10 shrink-0 select-none pe-2 text-end text-muted-foreground/70 tabular-nums">
+                      {row.newLine ?? ""}
+                    </span>
+                    <span className="w-5 shrink-0 select-none text-center text-muted-foreground">
+                      {row.kind === "add" ? "+" : row.kind === "delete" ? "−" : " "}
+                    </span>
+                    <span className={cn("pe-3.5", row.kind === "note" && "text-muted-foreground")}>
+                      {row.text}
+                    </span>
+                  </div>
+                ))}
+                {hunk.truncated ? (
+                  <div className="px-3.5 py-1 text-muted-foreground">
+                    <T>More lines in the diff panel</T>
+                  </div>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
+      </CollapsiblePanel>
+    </Collapsible>
   );
 }
 
@@ -860,7 +932,7 @@ function ReviewFooter({
 }: {
   request: string;
   hasPrevious: boolean;
-  next: ChangeReviewChange | null;
+  next: ReviewStep | null;
   onRequest: (text: string) => void;
   onPrevious: () => void;
   onNext: () => void;
@@ -898,7 +970,7 @@ function ReviewFooter({
             <span className="shrink-0 opacity-65 max-sm:hidden">
               <T>Next</T>
             </span>
-            <span className="min-w-0 truncate max-sm:hidden">{next.title}</span>
+            <span className="min-w-0 truncate max-sm:hidden">{stepTitle(next, gt)}</span>
             <span className="sm:hidden">
               <T>Next</T>
             </span>
@@ -932,12 +1004,9 @@ function FinishView({
   onApprove: () => void;
 }) {
   const gt = useGT();
-  const main = review.changes.filter((change) => change.kind !== "minor");
+  const main = reviewSteps(review);
   const viewedMain = main.filter((change) => session.viewed.includes(change.id)).length;
-  const unopenedMinor = minorChanges(review).filter(
-    (change) => !session.viewed.includes(change.id),
-  ).length;
-  const feedback = review.changes.flatMap((change, changeIndex) => {
+  const feedback = main.flatMap((change, changeIndex) => {
     const request = session.requests[change.id]?.trim() ?? "";
     const comment = session.comments[change.id]?.trim() ?? "";
     return request.length === 0 && comment.length === 0
@@ -979,15 +1048,6 @@ function FinishView({
               other: part`and ${{ count: requestCount }} change requests.`,
             },
           )}`}
-          {unopenedMinor > 0
-            ? ` ${gt`${plural(
-                { count: unopenedMinor },
-                {
-                  one: part`${{ count: unopenedMinor }} minor change wasn't opened.`,
-                  other: part`${{ count: unopenedMinor }} minor changes weren't opened.`,
-                },
-              )}`}`
-            : null}
         </p>
       </section>
       <div className="flex flex-col gap-4">
@@ -1011,7 +1071,7 @@ function FinishView({
             </span>
             <span className="flex min-w-0 flex-col gap-1">
               <span className="text-xs text-muted-foreground">
-                {gt`Change ${{ number: item.number }} · ${{ title: item.change.title }}`}
+                {gt`Change ${{ number: item.number }} · ${{ title: stepTitle(item.change, gt) }}`}
               </span>
               {item.request.length > 0 ? (
                 <span className="text-sm">

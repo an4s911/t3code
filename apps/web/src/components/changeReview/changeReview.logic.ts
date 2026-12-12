@@ -13,7 +13,6 @@ export interface ChangeReviewSession {
   /** Change id → what the reviewer wants changed. */
   readonly requests: Readonly<Record<string, string>>;
   readonly note: string;
-  readonly showMinor: boolean;
   /** A change id, or `finish` for the summary page. */
   readonly position: string | null;
   readonly outcome: { readonly kind: "approved" | "requested"; readonly at: string } | null;
@@ -24,29 +23,46 @@ export const EMPTY_CHANGE_REVIEW_SESSION: ChangeReviewSession = {
   comments: {},
   requests: {},
   note: "",
-  showMinor: false,
   position: null,
   outcome: null,
 };
 
 export const FINISH_POSITION = "finish";
 
-/** The changes the progress bar walks: minor ones only when the reviewer asked for them. */
-export function shownChanges(review: ChangeReview, showMinor: boolean) {
-  return showMinor ? review.changes : review.changes.filter((change) => change.kind !== "minor");
+export const MINOR_STEP_ID = "minor";
+
+/** A change the reviewer walks; the last one may gather every minor change as `members`. */
+export type ReviewStep = ChangeReviewChange & {
+  readonly members?: ReadonlyArray<ChangeReviewChange>;
+};
+
+/** The main changes in order, then one "Minor changes" step holding the minor ones untouched. */
+export function reviewSteps(review: ChangeReview): Array<ReviewStep> {
+  const main = review.changes.filter((change) => change.kind !== "minor");
+  const minor = review.changes.filter((change) => change.kind === "minor");
+  if (minor.length === 0) return main;
+  return [
+    ...main,
+    {
+      id: MINOR_STEP_ID,
+      kind: "minor",
+      // oxlint-disable-next-line t3code/no-untranslated-copy -- the agent message stays English; the UI shows a translated title
+      title: "Minor changes",
+      why: "",
+      details: [],
+      parts: minor.flatMap((change) => change.parts),
+      members: minor,
+    },
+  ];
 }
 
-export function minorChanges(review: ChangeReview) {
-  return review.changes.filter((change) => change.kind === "minor");
-}
-
-/** Where the reviewer is: the saved change if it is still shown, else the first one. */
+/** Where the reviewer is: the saved step if it still exists, else the first one. */
 export function currentPosition(review: ChangeReview, session: ChangeReviewSession) {
-  const changes = shownChanges(review, session.showMinor);
-  if (session.position === FINISH_POSITION || changes.length === 0) return FINISH_POSITION;
-  return changes.some((change) => change.id === session.position)
+  const steps = reviewSteps(review);
+  if (session.position === FINISH_POSITION || steps.length === 0) return FINISH_POSITION;
+  return steps.some((step) => step.id === session.position)
     ? (session.position as string)
-    : (changes[0]?.id ?? FINISH_POSITION);
+    : (steps[0]?.id ?? FINISH_POSITION);
 }
 
 export function reviewTotals(files: ReadonlyArray<ChangeReviewFile>) {
@@ -177,7 +193,8 @@ export function hasFeedback(session: ChangeReviewSession) {
  * a prompt for the agent, not UI copy.
  */
 export function buildChangeRequestMessage(review: ChangeReview, session: ChangeReviewSession) {
-  const numberOf = new Map(review.changes.map((change, index) => [change.id, index + 1]));
+  const steps = reviewSteps(review);
+  const numberOf = new Map(steps.map((change, index) => [change.id, index + 1]));
   const describe = (change: ChangeReviewChange) => {
     const paths = changeFilePaths(review, change);
     return [
@@ -185,12 +202,8 @@ export function buildChangeRequestMessage(review: ChangeReview, session: ChangeR
       ...(paths.length === 0 ? [] : [`Files: ${paths.join(", ")}`]),
     ];
   };
-  const requested = review.changes.filter(
-    (change) => (session.requests[change.id] ?? "").trim().length > 0,
-  );
-  const commented = review.changes.filter(
-    (change) => (session.comments[change.id] ?? "").trim().length > 0,
-  );
+  const requested = steps.filter((change) => (session.requests[change.id] ?? "").trim().length > 0);
+  const commented = steps.filter((change) => (session.comments[change.id] ?? "").trim().length > 0);
   const note = session.note.trim();
   const lines = [
     "I reviewed the changes you made in this thread. Please update them as described below.",

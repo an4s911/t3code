@@ -10,7 +10,8 @@ import {
   hunkRows,
   linesSkippedBefore,
   partCodeBlocks,
-  shownChanges,
+  MINOR_STEP_ID,
+  reviewSteps,
 } from "./changeReview.logic";
 
 const hunk = (id: string, additions: number) => ({
@@ -67,16 +68,17 @@ const review: ChangeReview = {
 };
 
 describe("change review position", () => {
-  it("walks minor changes only when they are shown", () => {
-    expect(shownChanges(review, false).map((change) => change.id)).toEqual(["c1", "c2"]);
-    expect(shownChanges(review, true).map((change) => change.id)).toEqual(["c1", "c2", "c3"]);
+  it("gathers minor changes into one last step and keeps their text", () => {
+    const steps = reviewSteps(review);
+    expect(steps.map((step) => step.id)).toEqual(["c1", "c2", MINOR_STEP_ID]);
+    expect(steps.at(-1)?.members).toEqual([review.changes[2]]);
   });
 
-  it("falls back to the first shown change when the saved one is hidden", () => {
+  it("falls back to the first step when the saved one no longer exists", () => {
     expect(currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: "c3" })).toBe("c1");
     expect(
-      currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: "c3", showMinor: true }),
-    ).toBe("c3");
+      currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: MINOR_STEP_ID }),
+    ).toBe(MINOR_STEP_ID);
     expect(
       currentPosition(review, { ...EMPTY_CHANGE_REVIEW_SESSION, position: FINISH_POSITION }),
     ).toBe(FINISH_POSITION);
@@ -123,7 +125,7 @@ describe("buildChangeRequestMessage", () => {
     const session = {
       ...EMPTY_CHANGE_REVIEW_SESSION,
       requests: { c1: " Make yearly the default. ", c2: "  " },
-      comments: { c1: "Nice.", c3: "Is the new name clearer?" },
+      comments: { c1: "Nice.", [MINOR_STEP_ID]: "Is the new name clearer?" },
       note: "Thanks!",
     };
     expect(hasFeedback(session)).toBe(true);
@@ -141,7 +143,7 @@ describe("buildChangeRequestMessage", () => {
         "## Comments",
         "Act on these only where they point to a real problem.",
         "",
-        "### Change 3: Renamed a constant",
+        "### Change 3: Minor changes",
         "Files: src/price.ts",
         "Comment: Is the new name clearer?",
         "",
