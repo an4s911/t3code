@@ -29,6 +29,31 @@ export const EMPTY_CHANGE_REVIEW_SESSION: ChangeReviewSession = {
 
 export const FINISH_POSITION = "finish";
 
+// The model wraps on-screen names (buttons, fields, screens) in «…»; see buildChangeReviewPrompt.
+const MARKED_TERM = /«([^«»\n]+)»/g;
+
+/** Review text split into plain runs and «marked» names; a lone marker stays plain text. */
+export function splitMarkedText(text: string): Array<{ text: string; marked: boolean }> {
+  const runs: Array<{ text: string; marked: boolean }> = [];
+  let last = 0;
+  for (const match of text.matchAll(MARKED_TERM)) {
+    const term = match[1]?.trim() ?? "";
+    if (term.length === 0) continue;
+    if (match.index > last) runs.push({ text: text.slice(last, match.index), marked: false });
+    runs.push({ text: term, marked: true });
+    last = match.index + match[0].length;
+  }
+  if (last < text.length) runs.push({ text: text.slice(last), marked: false });
+  return runs;
+}
+
+/** Review text with its markers removed, for labels and the message to the agent. */
+export function plainText(text: string) {
+  return splitMarkedText(text)
+    .map((run) => run.text)
+    .join("");
+}
+
 export const MINOR_STEP_ID = "minor";
 
 /** A change the reviewer walks; the last one may gather every minor change as `members`. */
@@ -198,7 +223,7 @@ export function buildChangeRequestMessage(review: ChangeReview, session: ChangeR
   const describe = (change: ChangeReviewChange) => {
     const paths = changeFilePaths(review, change);
     return [
-      `### Change ${numberOf.get(change.id)}: ${change.title}`,
+      `### Change ${numberOf.get(change.id)}: ${plainText(change.title)}`,
       ...(paths.length === 0 ? [] : [`Files: ${paths.join(", ")}`]),
     ];
   };

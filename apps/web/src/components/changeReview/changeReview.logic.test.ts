@@ -10,6 +10,8 @@ import {
   hunkRows,
   linesSkippedBefore,
   partCodeBlocks,
+  plainText,
+  splitMarkedText,
   MINOR_STEP_ID,
   reviewSteps,
 } from "./changeReview.logic";
@@ -117,6 +119,22 @@ describe("hunkRows", () => {
     const second = { ...hunk("h2", 1), header: "@@ -40,2 +40,3 @@" };
     expect(linesSkippedBefore(undefined, first)).toBe(9);
     expect(linesSkippedBefore(first, second)).toBe(27);
+  });
+});
+
+describe("splitMarkedText", () => {
+  it("marks «named» terms and leaves stray or empty markers as plain text", () => {
+    expect(splitMarkedText("Adds a «Between moves» field «")).toEqual([
+      { text: "Adds a ", marked: false },
+      { text: "Between moves", marked: true },
+      { text: " field «", marked: false },
+    ]);
+    expect(splitMarkedText("Tap «i» or «»")).toEqual([
+      { text: "Tap ", marked: false },
+      { text: "i", marked: true },
+      { text: " or «»", marked: false },
+    ]);
+    expect(plainText("Tap the «i» on «Plank»")).toBe("Tap the i on Plank");
   });
 });
 

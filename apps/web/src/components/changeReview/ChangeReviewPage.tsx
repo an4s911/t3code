@@ -50,9 +50,11 @@ import {
   hunkRows,
   linesSkippedBefore,
   partCodeBlocks,
+  plainText,
   reviewTotals,
   type ReviewStep,
   reviewSteps,
+  splitMarkedText,
 } from "./changeReview.logic";
 import {
   type ChangeReviewLoad,
@@ -189,6 +191,34 @@ export function ChangeReviewPage({
   const changes = review === null ? [] : reviewSteps(review);
   const index = changes.findIndex((change) => change.id === position);
   const change = index === -1 ? null : changes[index];
+  const order = [...changes.map((step) => step.id), FINISH_POSITION];
+  const at = position === null ? -1 : order.indexOf(position);
+  const stepBy = (delta: 1 | -1) => {
+    const target = at === -1 ? undefined : order[at + delta];
+    if (target !== undefined) goTo(target);
+  };
+  const onArrowKey = useEffectEvent((event: KeyboardEvent) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey)
+      return;
+    const target = event.target;
+    if (
+      target instanceof HTMLElement &&
+      (target.isContentEditable || target.closest("input, textarea, select") !== null)
+    ) {
+      return;
+    }
+    // An open popover (comment, request, details) owns the keys until it closes.
+    if (document.querySelector('[data-slot="popover-popup"]') !== null) return;
+    event.preventDefault();
+    stepBy(event.key === "ArrowRight" ? 1 : -1);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens for the review's arrow keys while the page is open
+  useEffect(() => {
+    const listener = (event: KeyboardEvent) => onArrowKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   return (
     <AppRouteModal label={gt`Change review`} fallbackHref={threadHref}>
@@ -251,19 +281,17 @@ export function ChangeReviewPage({
             ) : null}
           </div>
         </ScrollArea>
-        {review !== null && change ? (
+        {review !== null && at !== -1 && changes.length > 0 ? (
           <ReviewFooter
-            request={session.requests[change.id] ?? ""}
-            hasPrevious={index > 0}
-            next={changes[index + 1] ?? null}
-            onRequest={(text) =>
-              update((previous) => ({ requests: { ...previous.requests, [change.id]: text } }))
-            }
-            onPrevious={() => {
-              const previous = changes[index - 1];
-              if (previous) goTo(previous.id);
+            request={change ? (session.requests[change.id] ?? "") : null}
+            hasPrevious={at > 0}
+            next={change ? (changes[index + 1] ?? null) : null}
+            onRequest={(text) => {
+              if (change)
+                update((previous) => ({ requests: { ...previous.requests, [change.id]: text } }));
             }}
-            onNext={() => goTo(changes[index + 1]?.id ?? FINISH_POSITION)}
+            onPrevious={() => stepBy(-1)}
+            onNext={() => stepBy(1)}
           />
         ) : null}
       </div>
@@ -410,7 +438,7 @@ function ProgressSegment({
           // A bar segment, not a button look: it is a position in the review.
           <button
             type="button"
-            aria-label={stepTitle(change, gt)}
+            aria-label={plainText(stepTitle(change, gt))}
             aria-current={current ? "step" : undefined}
             className="flex shrink-0 items-center px-0.5 py-3"
             onClick={onSelect}
@@ -443,7 +471,9 @@ function ProgressSegment({
               </span>
             ))}
           </span>
-          <span className="text-sm font-semibold">{stepTitle(change, gt)}</span>
+          <span className="text-sm font-semibold">
+            <Marked text={stepTitle(change, gt)} />
+          </span>
           <span className="text-muted-foreground">
             {current ? gt`You're here` : viewed ? gt`Viewed` : gt`Not viewed yet`}
           </span>
@@ -455,6 +485,23 @@ function ProgressSegment({
 
 function stepTitle(step: ReviewStep, gt: ReturnType<typeof useGT>) {
   return step.members ? gt`Minor changes` : step.title;
+}
+
+/** Model text with its «marked» on-screen names set apart; rendered as text, never as HTML. */
+function Marked({ text }: { text: string }) {
+  return splitMarkedText(text).map((run, runIndex) =>
+    run.marked ? (
+      <span
+        // oxlint-disable-next-line react/no-array-index-key -- runs come from one fixed string
+        key={runIndex}
+        className="rounded-sm bg-foreground/6 px-1 box-decoration-clone"
+      >
+        {run.text}
+      </span>
+    ) : (
+      run.text
+    ),
+  );
 }
 
 function KindBadge({ kind }: { kind: ChangeReviewChange["kind"] }) {
@@ -531,7 +578,9 @@ function ChangeView({
                   </PopoverTitle>
                   <ul className="mt-2 list-disc space-y-1.5 ps-4 text-sm">
                     {change.details.map((detail) => (
-                      <li key={detail}>{detail}</li>
+                      <li key={detail}>
+                        <Marked text={detail} />
+                      </li>
                     ))}
                   </ul>
                 </PopoverPopup>
@@ -557,12 +606,15 @@ function ChangeView({
           </span>
         </div>
         <h1 className="text-balance text-2xl font-semibold tracking-tight sm:text-4xl">
-          {stepTitle(change, gt)}
+          <Marked text={stepTitle(change, gt)} />
         </h1>
         {change.why.length > 0 ? (
           <p className="max-w-2xl text-base text-muted-foreground sm:text-lg">
             <T>
-              Why: <Var>{change.why.replace(/^why:\s*/i, "")}</Var>
+              Why:{" "}
+              <Var>
+                <Marked text={change.why.replace(/^why:\s*/i, "")} />
+              </Var>
             </T>
           </p>
         ) : null}
@@ -632,7 +684,9 @@ function PartView({
 }) {
   return (
     <StepRow number={number} kind={change.kind}>
-      <span className="text-lg font-semibold">{changePart.title}</span>
+      <span className="text-lg font-semibold">
+        <Marked text={changePart.title} />
+      </span>
       <PartBody review={review} part={changePart} />
     </StepRow>
   );
@@ -650,18 +704,25 @@ function MinorMemberView({
 }) {
   return (
     <StepRow number={number} kind="minor">
-      <span className="text-lg font-semibold">{member.title}</span>
+      <span className="text-lg font-semibold">
+        <Marked text={member.title} />
+      </span>
       {member.why.length > 0 ? (
         <p className="text-muted-foreground">
           <T>
-            Why: <Var>{member.why.replace(/^why:\s*/i, "")}</Var>
+            Why:{" "}
+            <Var>
+              <Marked text={member.why.replace(/^why:\s*/i, "")} />
+            </Var>
           </T>
         </p>
       ) : null}
       {member.details.length > 0 ? (
         <ul className="list-disc space-y-1 ps-4 text-sm text-muted-foreground">
           {member.details.map((detail) => (
-            <li key={detail}>{detail}</li>
+            <li key={detail}>
+              <Marked text={detail} />
+            </li>
           ))}
         </ul>
       ) : null}
@@ -670,7 +731,11 @@ function MinorMemberView({
           key={`${memberPart.title}:${memberPart.hunkIds.join(",")}`}
           className="flex flex-col gap-3.5"
         >
-          {member.parts.length > 1 ? <span className="font-medium">{memberPart.title}</span> : null}
+          {member.parts.length > 1 ? (
+            <span className="font-medium">
+              <Marked text={memberPart.title} />
+            </span>
+          ) : null}
           <PartBody review={review} part={memberPart} />
         </div>
       ))}
@@ -691,7 +756,7 @@ function PartBody({ review, part: changePart }: { review: ChangeReview; part: Ch
             <span className="text-xs font-semibold">
               <T>Before</T>
             </span>
-            {changePart.before.length > 0 ? changePart.before : <T>Nothing</T>}
+            {changePart.before.length > 0 ? <Marked text={changePart.before} /> : <T>Nothing</T>}
           </div>
           <span className="grid place-items-center text-muted-foreground">
             <ArrowRightIcon className="size-4 max-sm:rotate-90" />
@@ -700,7 +765,7 @@ function PartBody({ review, part: changePart }: { review: ChangeReview; part: Ch
             <span className="text-xs font-semibold text-muted-foreground">
               <T>After</T>
             </span>
-            {changePart.after.length > 0 ? changePart.after : <T>Removed</T>}
+            {changePart.after.length > 0 ? <Marked text={changePart.after} /> : <T>Removed</T>}
           </div>
         </div>
       ) : null}
@@ -709,7 +774,9 @@ function PartBody({ review, part: changePart }: { review: ChangeReview; part: Ch
           <span className="shrink-0 text-xs font-semibold text-muted-foreground">
             <T>Example</T>
           </span>
-          <span>{changePart.example}</span>
+          <span>
+            <Marked text={changePart.example} />
+          </span>
         </div>
       ) : null}
       {blocks.length > 0 ? (
@@ -930,7 +997,8 @@ function ReviewFooter({
   onPrevious,
   onNext,
 }: {
-  request: string;
+  /** Null on the finish page, which has no change to request and nothing after it. */
+  request: string | null;
   hasPrevious: boolean;
   next: ReviewStep | null;
   onRequest: (text: string) => void;
@@ -938,29 +1006,33 @@ function ReviewFooter({
   onNext: () => void;
 }) {
   const gt = useGT();
-  const requested = request.trim().length > 0;
+  const requested = request !== null && request.trim().length > 0;
   return (
     <footer className="flex min-h-16 shrink-0 items-center justify-between gap-3 border-t px-4 py-3 sm:px-8">
-      <NotePopover
-        value={request}
-        title={gt`Request a change`}
-        placeholder={gt`Say what should be different. It's sent with your review at the end.`}
-        saveLabel={gt`Save request`}
-        onSave={onRequest}
-        side="top"
-        align="start"
-        trigger={
-          <Button
-            variant={requested ? "warning-outline" : "outline"}
-            aria-label={requested ? gt`Change requested` : gt`Request change`}
-          />
-        }
-      >
-        <FlagIcon />
-        <span className="max-sm:hidden">
-          {requested ? <T>Change requested</T> : <T>Request change</T>}
-        </span>
-      </NotePopover>
+      {request === null ? (
+        <span />
+      ) : (
+        <NotePopover
+          value={request}
+          title={gt`Request a change`}
+          placeholder={gt`Say what should be different. It's sent with your review at the end.`}
+          saveLabel={gt`Save request`}
+          onSave={onRequest}
+          side="top"
+          align="start"
+          trigger={
+            <Button
+              variant={requested ? "warning-outline" : "outline"}
+              aria-label={requested ? gt`Change requested` : gt`Request change`}
+            />
+          }
+        >
+          <FlagIcon />
+          <span className="max-sm:hidden">
+            {requested ? <T>Change requested</T> : <T>Request change</T>}
+          </span>
+        </NotePopover>
+      )}
       {/* Fixed sizes keep Next under the pointer from one change to the next. */}
       <div className="flex min-w-0 flex-col items-end gap-1">
         <div className="flex gap-2">
@@ -977,13 +1049,18 @@ function ReviewFooter({
               <T>Previous</T>
             </span>
           </Button>
-          <Button className="w-36" onClick={onNext}>
+          <Button
+            className={cn("w-36", request === null && "invisible")}
+            aria-hidden={request === null}
+            disabled={request === null}
+            onClick={onNext}
+          >
             {next ? <T>Next</T> : <T>Finish review</T>}
             <ChevronRightIcon />
           </Button>
         </div>
         <span className="h-4 w-full max-w-full truncate text-end text-xs text-muted-foreground max-sm:max-w-46 sm:max-w-66">
-          {next ? stepTitle(next, gt) : null}
+          {next ? plainText(stepTitle(next, gt)) : null}
         </span>
       </div>
     </footer>
@@ -1077,7 +1154,7 @@ function FinishView({
             </span>
             <span className="flex min-w-0 flex-col gap-1">
               <span className="text-xs text-muted-foreground">
-                {gt`Change ${{ number: item.number }} · ${{ title: stepTitle(item.change, gt) }}`}
+                {gt`Change ${{ number: item.number }} · ${{ title: plainText(stepTitle(item.change, gt)) }}`}
               </span>
               {item.request.length > 0 ? (
                 <span className="text-sm">

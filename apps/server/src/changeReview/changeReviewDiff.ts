@@ -14,7 +14,7 @@ const MAX_REVIEW_HUNK_CHARS = 1_500_000;
 const MAX_PROMPT_PATCH_CHARS = 60_000;
 const MAX_PROMPT_HUNK_LINES = 80;
 // Part of every review's hash, so a prompt change regenerates reviews instead of reusing old ones.
-const CHANGE_REVIEW_PROMPT_VERSION = 2;
+const CHANGE_REVIEW_PROMPT_VERSION = 3;
 
 export interface ParsedReviewDiff {
   readonly files: ReadonlyArray<ChangeReviewFile>;
@@ -206,10 +206,12 @@ export function buildChangeReviewPrompt(input: {
     "You help a person review code that a coding agent wrote. Split the diff below into the logical changes a reviewer should read, in story order: the change that makes the others possible comes first.",
     "Write for someone who uses the product but did not read the code. Use plain, short sentences. No marketing words.",
     "",
-    "Plain language rule: change titles, part titles, before, after and example describe what the app or the user does, in everyday words. Never write function, file, component, variable, type or setting names, and never write code or calls like name(args). The code is shown next to your text, so do not repeat it.",
+    "Plain language rule: change titles, part titles, before, after and example describe what the app or the user does, in everyday words. Never write function, file, component, variable, type or config key names, and never write code or calls like name(args). The code is shown next to your text, so do not repeat it.",
     'Bad part title: "holdTargets in bottomBar.ts". Good part title: "Holding a tab offers the other screen".',
-    'Bad after: "holdTargets returns the other of Month and Owes." Good after: "Holding Month offers Owes, and holding Owes offers Month."',
-    "Bad example: \"holdTargets('month', true) gives ['owes']\". Good example: \"Holding Month shows Owes. With Owes turned off, holding Month shows nothing.\"",
+    'Bad after: "holdTargets returns the other of Month and Owes." Good after: "Holding «Month» offers «Owes», and holding «Owes» offers «Month»."',
+    "Bad example: \"holdTargets('month', true) gives ['owes']\". Good example: \"Holding «Month» shows «Owes». With «Owes» turned off, holding «Month» shows nothing.\"",
+    "Wrap the exact name of a thing the user sees in «» (guillemets): a button, field, setting, tab, screen or menu label, written as it appears on screen. Only user-facing names, never code names, and never whole phrases.",
+    'Bad: "Adds a Between moves field" and "Adds i buttons to the timer". Good: "Adds a «Between moves» field" and "Adds «i» buttons to the timer".',
     "",
     "Return a JSON object with keys: title, changes.",
     "- title: a short name for the whole piece of work (at most 8 words).",
